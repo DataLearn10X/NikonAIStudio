@@ -335,3 +335,37 @@ the current scripts pass. If future plugins break configuration cache, disable
 it with a documented decision.
 
 **Revisit if:** A Phase 1/2 plugin is incompatible with configuration cache.
+
+---
+
+## 2026-12-16 — Transient CI plugin-resolution failure: rerun, no config change
+
+**Context:** The first GitHub Actions attempt of both `build.yml` (run
+49868378752) and `release.yml` (run 49869389791) failed with `Plugin [id:
+'org.jetbrains.kotlin.plugin.compose', version: '2.5.0', apply: false] was not
+found in any of the following sources` (Google, MavenRepo, Gradle Central Plugin
+Repository).
+
+**Options considered:**
+1. Change `settings.gradle.kts` plugin repositories or plugin version.
+2. Rerun the failed job and verify clean resolution locally.
+
+**Decision:** Option 2. No workflow or build configuration change was made.
+- Local HTTP checks on 2026-12-16 confirmed the plugin marker POM (Maven
+  Central, 1,432 B; Gradle Plugin Portal, 703 B) and
+  `compose-compiler-gradle-plugin:2.5.0` POM are served with HTTP 200.
+- A clean-cache local test with empty `GRADLE_USER_HOME` (`gradlew --no-daemon
+  help`) passed: BUILD SUCCESSFUL in 2m 24s.
+- `gh run rerun --failed` succeeded on attempt 2 for both workflows; the
+  Release workflow validated the secrets, built and signed the APK, verified
+  it, and published Release `v0.1.0`.
+
+**Reason:** The failure was transient repository/network resolution, not a
+project configuration error. Changing pinned versions or repositories without
+evidence would add risk.
+
+**Trade-offs:** Future runs may occasionally hit the same transient error;
+rerun the failed job first. If it becomes persistent, capture `--info` logs and
+add a fallback plugin repository / explicit resolution strategy.
+
+**Revisit if:** The same resolution error repeats on reruns.

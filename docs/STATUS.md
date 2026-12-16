@@ -2,9 +2,10 @@
 
 **Last updated:** 2026-12-16
 **Current milestone:** Phase 0 — Environment & first APK
-**Overall Phase 0 status:** **IN PROGRESS — local work verified; CI, signed GitHub
-Release, device install/offline proof, and offline keystore-backup confirmation
-are still pending.**
+**Overall Phase 0 status:** **IN PROGRESS — local build, GitHub repository,
+CI Build, and signed GitHub Release APK are done and verified. Pending: install
++ launch + dark UI + airplane-mode/no-crash proof on the Galaxy S25 Ultra, and
+offline keystore-backup confirmation.**
 
 Do not start Phase 1 until Phase 0 Definition of Done is evidenced and the user
 confirms.
@@ -16,16 +17,72 @@ confirms.
 | Phone-only workflow verified with official links/dates | **Done** | `docs/WORKFLOW-VERIFICATION.md` (verified 2026-12-16) |
 | Gradle configuration + version catalog | **Done** | `settings.gradle.kts`, `build.gradle.kts`, `app/build.gradle.kts`, `gradle/libs.versions.toml` |
 | Dark home screen / theme files | **Done locally** | `MainActivity.kt`, `ui/home/HomeScreen.kt`, `ui/theme/*`; visual proof on phone pending |
-| GitHub repository created | **Pending** | No GitHub auth/repo on this PC yet |
-| CI build (`build.yml`) green | **Pending** | Workflow created and linted locally with `actionlint`; has not run on GitHub yet |
-| Signed APK via GitHub Actions (`release.yml`) | **Pending** | Workflow created locally; local signed preview uses the personal keystore, but is not a GitHub Release |
-| APK installs on Galaxy S25 Ultra | **Pending** | Requires user action / proof |
-| Launches, dark UI appears, no crash | **Pending** | Requires user screenshot/proof |
-| Works offline (airplane mode) | **Pending** | Manifest has no network permission; real-device airplane-mode proof still required |
-| Keystore stored in GitHub secrets | **Pending** | Keystore + `signing-secrets.txt` prepared outside repo; secrets not yet added to GitHub |
-| Keystore backed up offline | **Pending** | Requires user to copy `release.keystore` + password record to two offline locations |
+| GitHub repository created | **Done** | Public repo: <https://github.com/DataLearn10X/NikonAIStudio> |
+| CI build (`build.yml`) green | **Done** | Build run [49868378752](https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49868378752) — green on attempt 2 |
+| Signed APK via GitHub Actions (`release.yml`) | **Done** | Release run [49869389791](https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49869389791) — green on attempt 2; Release [v0.1.0](https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.1.0) published |
+| APK installs on Galaxy S25 Ultra | **Pending** | Requires user action / proof on the phone |
+| Launches, dark UI appears, no crash | **Pending** | Requires user screenshot/proof on the phone |
+| Works offline (airplane mode) | **Pending** | Manifest and built APKs have no `INTERNET` permission (verified locally + in CI); real-device airplane-mode proof still required |
+| Keystore stored in GitHub secrets | **Done** | Four repository secrets present (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); Release workflow validated and used them without printing values |
+| Keystore backed up offline | **Pending** | Requires user to copy `release.keystore` + password record to two offline, private locations |
 | `docs/STATUS.md`, `docs/DECISIONS.md`, `docs/BENCHMARKS.md` created | **Done** | This file, `docs/DECISIONS.md`, `docs/BENCHMARKS.md` |
 | Original files untouched | **Done so far** | Phase 0 never opens user photos or writes to MediaStore; staging folders unchanged |
+
+## GitHub CI and Release evidence (2026-12-16)
+
+### Build workflow (`build.yml`)
+
+- Run: <https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49868378752>
+  (`main`, push, workflow run 49868378752)
+- Result: **success** on attempt 2; job `Debug APK + lint` passed in 2m33s on
+  `ubuntu-latest`.
+- Steps passed: JDK 17, Android SDK platform `platforms;android-37.2` and
+  `build-tools;37.0.0`, Gradle setup with `cache-provider: basic`,
+  `lintDebug assembleDebug`, offline manifest + `arm64-v8a` verification,
+  debug APK and lint report upload.
+- Attempt 1 failed with a transient plugin-resolution error (`Plugin [id:
+  'org.jetbrains.kotlin.plugin.compose', version: '2.5.0'] was not found`);
+  rerunning the failed job succeeded. A local clean-cache test
+  (`GRADLE_USER_HOME` empty, `gradlew --no-daemon help`) also passed
+  (`BUILD SUCCESSFUL in 2m 24s`), confirming the plugin resolves from a fresh
+  environment.
+
+### Release workflow (`release.yml`) and GitHub Release
+
+- Tag pushed: `v0.1.0` (annotated, points at commit `4107d05`).
+- Run: <https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49869389791>
+- Result: **success** on attempt 2; job `Signed release APK` passed in 2m37s.
+- Steps passed: validate four secrets (values hidden), decode keystore to
+  runner temp, build with `-PappVersionCode=1 -PappVersionName=0.1.0`,
+  `apksigner verify --verbose --print-certs`, permission/SDK/version/ABI checks,
+  SHA-256 file generation, GitHub Release publish.
+- Attempt 1 failed with the same transient plugin-resolution error; rerun
+  succeeded.
+- Release page: <https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.1.0>
+  (published 2026-12-16T18:19:07Z, not draft, not prerelease).
+- Assets:
+  - `NikonAIStudio-v0.1.0.apk` — 1,428,359 bytes (1.36 MiB)
+  - `NikonAIStudio-v0.1.0.apk.sha256` — contains
+    `a6c1ba03ff6ad1b6311f484f260c0f64eb33b2fafa5ccf98614dc51e06da409d  NikonAIStudio-v0.1.0.apk`
+
+### Downloaded Release APK re-verified locally
+
+- Downloaded from GitHub Release into
+  `C:\Users\SHUBHAM S\Documents\NikonAIStudio-staging\release-download\v0.1.0\`.
+- SHA-256 of downloaded file:
+  `a6c1ba03ff6ad1b6311f484f260c0f64eb33b2fafa5ccf98614dc51e06da409d`
+  — matches the `.sha256` asset and GitHub's asset digest.
+- `apksigner verify --verbose --print-certs`: **Verifies**; APK Signature
+  Scheme v2: **true**; signer DN `CN=Nikon AI Studio, O=Personal, C=IN`;
+  certificate SHA-256
+  `24cc27e1db720ff7a30132c038e160db90bb10352e9560aa000fad0263e1d7f3`
+  (same certificate as the local preview and the personal keystore).
+- `aapt2 dump badging`: package `com.shubh.nikonaistudio`, `versionCode=1`,
+  `versionName=0.1.0`, `minSdkVersion=34`, `targetSdkVersion=37`,
+  `compileSdkVersion=37`, `native-code: 'arm64-v8a'`.
+- `aapt2 dump permissions`: no `android.permission.INTERNET`; only
+  `com.shubh.nikonaistudio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`
+  (auto-generated AndroidX signature permission).
 
 ## Completed and verified locally (2026-12-16)
 
@@ -53,7 +110,8 @@ confirms.
   - 1,428,359 bytes (1.36 MiB)
   - SHA-256 `bcb9118f60f47c9c3ac5e853336ec52937e953fdd82197c0c6eb0afc5c56b3e8`
   - `apksigner verify`: **Verifies**; APK Signature Scheme v2: **true**
-  - Certificate DN: `CN=Nikon AI Studio, O=Personal, C=IN`
+  - Certificate DN: `CN=Nikon AI Studio, O=Personal, C=IN`; certificate SHA-256
+    `24cc27e1db720ff7a30132c038e160db90bb10352e9560aa000fad0263e1d7f3`
   - Package `com.shubh.nikonaistudio`, `versionName=0.1.0`, `versionCode=1`
   - `minSdkVersion=34`, `targetSdkVersion=37`, `compileSdkVersion=37`
   - `native-code: 'arm64-v8a'`
@@ -85,25 +143,29 @@ confirms.
 - Local APK inspection via `aapt2`: no `android.permission.INTERNET`; only
   `arm64-v8a` native code; package and SDK values match the spec.
 
-## Pending work (blocked on GitHub access / phone / user confirmation)
+## Pending work (requires the Galaxy S25 Ultra and user confirmation)
 
-1. Create GitHub repository and push `main` (see `docs/PHONE-SETUP.md`).
-2. Add four GitHub Actions secrets from the local signing folder.
-3. Confirm **Build** workflow is green; share run URL/screenshot.
-4. Push tag `v0.1.0`; confirm **Release** workflow is green and the signed APK
-   + `.sha256` assets are on the Releases page.
-5. Install the Release APK on the Galaxy S25 Ultra.
-6. Verify launch, dark charcoal + gold UI, airplane-mode relaunch, no crash;
-   provide screenshots/confirmation.
-7. Confirm keystore + password record are backed up offline in at least two
-   private locations.
-8. Once all evidence is in, update this file to mark Phase 0 complete, then
+1. Install the Release APK from
+   <https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.1.0> on the
+   Galaxy S25 Ultra (steps in `docs/PHONE-SETUP.md`).
+2. Verify launch, dark charcoal + gold home UI, **OFFLINE** badge, version
+   footer; provide a screenshot.
+3. Enable Airplane mode, remove the app from Recents, reopen it; confirm no
+   crash and provide a second screenshot if possible.
+4. Confirm `release.keystore` + `signing-secrets.txt` are backed up offline in
+   at least two private locations.
+5. Once all evidence is in, update this file to mark Phase 0 complete, then
    **stop** and wait for explicit Phase 1 confirmation.
 
 ## Known issues / notes
 
-- No GitHub CLI/auth, repository, or CI run exists from this PC as of
-  2026-12-16.
+- First attempts of both workflows hit a transient plugin-resolution failure
+  for `org.jetbrains.kotlin.plugin.compose:2.5.0`; rerunning the failed job
+  succeeded both times, and a clean-cache local build also resolved it. If a
+  future run hits the same message, rerun the failed job first.
+- GitHub Actions shows a non-blocking setup-gradle annotation that Gradle 9.6.0
+  is "out of date"; 9.6.0 is intentionally pinned because it is the verified
+  minimum/default for AGP 9.5.3 (documented in `docs/DECISIONS.md`).
 - No physical Galaxy S25 Ultra is connected to this PC; no install proof yet.
 - `compileSdk` uses Android 17 minor API level 2 (`compileSdk` 37 with
   `minorApiLevel = 2`, SDK package `platforms;android-37.2`) because Compose BOM
@@ -144,7 +206,8 @@ confirms.
 
 ## Next action
 
-Follow `docs/PHONE-SETUP.md`: create the public GitHub repository
-`NikonAIStudio`, push `main`, add the four Actions secrets, and share the green
-Build run URL. After the release and phone checks, send screenshots/confirmation
-for the DoD items above. **Phase 1 has not started.**
+Follow `docs/PHONE-SETUP.md` Steps 7–9: download
+`NikonAIStudio-v0.1.0.apk` from the GitHub Release on the Galaxy S25 Ultra,
+install it, complete the airplane-mode/no-crash proof, and back up the keystore
+offline. After that evidence arrives, Phase 0 can be marked complete. **Phase 1
+has not started.**

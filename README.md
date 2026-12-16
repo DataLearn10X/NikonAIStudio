@@ -4,10 +4,14 @@ Offline Android app for enhancing full-resolution Nikon Z50 II JPEGs with
 natural colour, AI denoising, and upscaling. Samsung Galaxy S25 Ultra is the
 primary target (`arm64-v8a` only).
 
-**Phase 0 status:** project scaffold, local builds, signing setup, CI workflows,
-and documentation are prepared. CI execution, the signed GitHub Release APK,
-device install/offline proof, and offline keystore backup confirmation are still
-pending. See [`docs/STATUS.md`](docs/STATUS.md).
+**Phase 0 status:** project scaffold, local builds, CI Build, and the signed
+GitHub Release APK are done and verified. Device install / dark UI /
+airplane-mode proof on the Galaxy S25 Ultra and offline keystore backup
+confirmation are still pending. See [`docs/STATUS.md`](docs/STATUS.md).
+
+- Repository: <https://github.com/DataLearn10X/NikonAIStudio>
+- First signed release: <https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.1.0>
+  (`NikonAIStudio-v0.1.0.apk` + `.sha256`)
 
 **Phase scope:** Phase 0 only — no AI models, ONNX Runtime, photo picker, or
 editor are included yet. Nothing from `NikonAIStudio-staging` is copied into

@@ -1,0 +1,337 @@
+# Decisions
+
+Format follows the master prompt (Appendix B). Newest decisions are appended at
+the bottom.
+
+---
+
+## 2026-12-16 — Primary workflow: GitHub + Actions + Releases
+
+**Context:** Phase 0 needs a phone-only path to build, sign, and install the app.
+The master prompt requires a verified workflow table and one primary
+recommendation.
+
+**Options considered:**
+1. GitHub website + Actions + Releases, managed from Android Chrome.
+2. GitHub Codespaces as primary editor.
+3. On-device IDEs (AndroidIDE, CodeAssist, AIDE).
+4. Firebase Studio or Google Cloud Shell.
+
+**Decision:** Use GitHub + Actions + Releases as the primary workflow, with the
+repository created as **Public** for free standard-hosted runners. Codespaces is
+optional for browser terminal tasks; Google Cloud Shell is the fallback.
+AndroidIDE, AIDE, and Firebase Studio are not used.
+
+**Reason:** Verified on 2026-12-16: AndroidIDE is archived (last push
+2024-10-18); AIDE's Play listing returns 404; Firebase Studio no longer supports
+new workspace signup; CodeAssist is active but is an unproven on-device editor
+for this project. Public repos get free standard GitHub-hosted runners, and
+Releases give direct APK downloads with no bandwidth limit.
+
+**Trade-offs:** Initial multi-folder upload is easiest from this PC once; after
+that, edits, secrets, workflow monitoring, and APK downloads work in Android
+Chrome. Public source code is visible to everyone (no secrets or personal photos
+are in the repo). A private repo is possible but draws on the $12 USD/month
+included compute usage on GitHub Free.
+
+**Revisit if:** Repository must be private, GitHub policies change, or CodeAssist
+proves reliable for full Android builds.
+
+**Details:** `docs/WORKFLOW-VERIFICATION.md`, `docs/PHONE-SETUP.md`.
+
+---
+
+## 2026-12-16 — Keep the project separate from staging; no models in Phase 0
+
+**Context:** Staged references and models live in
+`C:\Users\SHUBHAM S\Documents\NikonAIStudio-staging`. Phase 0 is only an
+offline shell, CI, and signing proof.
+
+**Options considered:**
+1. Copy staged models/assets into `app/src/main/assets` now.
+2. Keep staging separate and add only app source in Phase 0.
+
+**Decision:** Keep `C:\Users\SHUBHAM S\Documents\NikonAIStudio` as the clean
+project. Add no ONNX Runtime, models, reference repos, or temp toolchains.
+
+**Reason:** Master prompt says not to integrate AI models yet. SCUNet's license
+is inconsistent between sources (candidate only), and smol NAFNet weights are
+incomplete. Shipping unreviewed blobs would bloat the APK and violate product
+rules.
+
+**Trade-offs:** Phase 2 must later add dependencies and a vetted denoiser.
+
+**Revisit if:** Phase 2 begins after Phase 1 DoD is verified and a model passes
+license/quality/size review.
+
+---
+
+## 2026-12-16 — Toolchain versions pinned
+
+**Context:** Phase 0 requires Kotlin 2.x + Compose compiler plugin, Compose BOM +
+Material 3, a stable AGP compatible with them, minSdk 34, and latest stable
+compile/target SDK.
+
+**Options considered:** Verify each version against official docs and Maven
+metadata before compiling, or use floating/latest versions.
+
+**Decision:** Pin exact versions in `gradle/libs.versions.toml` and the wrapper:
+
+| Component | Version | Verified on | Source |
+|---|---|---|---|
+| AGP | 9.5.3 | 2026-12-16 | Google Maven (`com.android.tools.build:gradle:9.5.3`, POM published 2026-11-25) |
+| Gradle | 9.6.0 (min + default for AGP 9.5) | 2026-12-16 | AGP 9.5 compatibility table; GitHub release `v9.6.0` published 2026-06-19 |
+| Kotlin | 2.5.0 via AGP built-in Kotlin; Compose compiler plugin 2.5.0 aligns KGP | 2026-12-16 | Official AGP built-in Kotlin docs; Maven Central POMs dated 2026-12-02 |
+| Compose BOM | 2026.12.00 | 2026-12-16 | Google Maven; resolves Compose UI 1.13.1, Material3 1.5.0 |
+| Compose compiler plugin | 2.5.0 | 2026-12-16 | Maven Central (`org.jetbrains.kotlin.plugin.compose`) |
+| core-ktx | 1.20.0 | 2026-12-16 | Google Maven (published 2026-12-16) |
+| lifecycle-runtime-ktx | 2.11.1 | 2026-12-16 | Google Maven (published 2026-11-19) |
+| activity-compose | 1.13.0 | 2026-12-16 | Google Maven (published 2026-03-11) |
+| compileSdk | 37 with `minorApiLevel = 2` (platform `android-37.2`) | 2026-12-16 | Android 17 minor API docs; Compose 1.13.1 AAR metadata requires compileSdk 37.1+ |
+| targetSdk | 37 | 2026-12-16 | Android 17 stable API level |
+| minSdk | 34 | 2026-12-16 | Master prompt (Android 14+) |
+| Build Tools | 37.0.0 | 2026-12-16 | Installed and used locally |
+| JDK | Temurin 17.0.21.1+2 | 2026-12-16 | AGP 9.5 requires JDK 17 |
+| ONNX Runtime | Not added in Phase 0 | — | Candidate: 1.32.0 for Phase 2 evaluation |
+| Room | Not added in Phase 0 | — | Deferred to a later phase if needed |
+| WorkManager | Not added in Phase 0 | — | Deferred to a later phase if needed |
+| ExifInterface | Not added in Phase 0 | — | Planned for Phase 1 |
+
+**Reason:** AGP 9.5 officially supports Gradle 9.6.0 and API 37. AGP 9.0–9.5
+uses built-in Kotlin with default KGP 2.2.10; declaring the Compose plugin
+2.5.0 (≥ 2.2.10) makes Gradle align KGP to 2.5.0 automatically. The
+`org.jetbrains.kotlin.android` plugin is intentionally not applied. Gradle
+wrapper checksum is pinned to
+`bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01`.
+
+**Trade-offs:** Build uses a newer Compose BOM than the original master-prompt
+appendix; compileSdk 37.2 is needed because Compose UI 1.13.1 declares
+`minCompileSdk=37` and its AAR metadata requires 37.1+. `targetSdk` remains 37,
+so runtime behavior opt-in does not change. Gradle 9.9.4 exists according to
+lint's update check, but AGP 9.5.3's verified minimum/default is 9.6.0; lint's
+version warning is intentionally disabled with a comment in `app/build.gradle.kts`.
+
+**Revisit if:** AGP 9.6+ is adopted or a dependency raises its compileSdk
+requirement again.
+
+---
+
+## 2026-12-16 — Offline-only manifest enforced by CI
+
+**Context:** Product rule: first version is offline, no cloud APIs, no account.
+
+**Options considered:** Rely on UI behavior only, or remove network permissions
+and verify built APKs automatically.
+
+**Decision:**
+- `AndroidManifest.xml` declares **no** `INTERNET` or `ACCESS_NETWORK_STATE`
+  permission.
+- `android:usesCleartextTraffic="false"`, `android:allowBackup="false"`, and
+  explicit backup/device-transfer exclusion rules in `res/xml/data_extraction_rules.xml`.
+- Both workflows dump APK permissions with `aapt2 dump permissions` and fail if
+  `android.permission.INTERNET` appears.
+- Both workflows check `aapt2 dump badging` for `native-code: 'arm64-v8a'`.
+- Release workflow also checks `minSdkVersion:'34'`, `targetSdkVersion:'37'`,
+  `versionCode`, and `versionName`.
+
+**Reason:** A manifest with no network permission is stronger proof than a
+promise not to call the network. The auto-generated
+`com.shubh.nikonaistudio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` is an
+app-signature protection permission added by AndroidX, not a network permission.
+
+**Trade-offs:** Any future feature needing downloads/cloud must be rejected or
+explicitly redesigned; updates happen only by installing a new APK.
+
+**Revisit if:** Never for v1; generative/cloud features require a separate
+explicit product decision.
+
+---
+
+## 2026-12-16 — Signing: persistent personal keystore outside the repo
+
+**Context:** CI debug keystores change every run and cannot sign updates. Phase 0
+DoD requires the keystore in GitHub secrets and backed up offline.
+
+**Options considered:**
+1. Let each CI run use a fresh debug keystore (rejected — breaks updates).
+2. Store a persistent keystore in the repository (rejected — secret leak).
+3. Generate one persistent keystore outside the repo, pass it to CI via base64
+   in GitHub Actions secrets, and back it up offline.
+
+**Decision:** Option 3.
+- Generated PKCS12 keystore: RSA 4096, validity 10,000 days, alias
+  `nikonaistudio`, at
+  `C:\Users\SHUBHAM S\Documents\NikonAIStudio-signing\release.keystore`.
+  The password was randomly generated and written only to the local secrets
+  file; it is never printed in logs or committed.
+- `app/build.gradle.kts` reads `ANDROID_KEYSTORE_PATH`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD`.
+  Release signing is configured only when all four are present; debug builds
+  never need them. Missing keystore path fails with a clear error.
+- `release.yml` expects GitHub repository secrets `ANDROID_KEYSTORE_BASE64`,
+  `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`,
+  validates they exist without printing values, decodes the keystore to
+  `$RUNNER_TEMP/release.keystore`, and builds.
+- A throwaway test keystore was used only for local signing verification and
+  deleted; the local signed preview uses the personal keystore.
+
+**Reason:** Same key across local preview and CI releases; secrets never enter
+the repo or build logs; base64 encoding avoids binary secret issues.
+
+**Trade-offs:** Losing the keystore or password makes updates impossible without
+uninstalling. Offline backup and actual GitHub secret entry are still pending
+user actions.
+
+**Revisit if:** Key rotation is ever needed (requires new application ID or
+uninstall path), or GitHub adds native keystore secret support.
+
+---
+
+## 2026-12-16 — Versioning and applicationId
+
+**Context:** CI must set versionCode from the workflow run number and versionName
+from the tag; a signed release should replace debug installs.
+
+**Options considered:** Hard-code versions in Gradle, or inject Gradle
+properties from workflows.
+
+**Decision:**
+- `applicationId = "com.shubh.nikonaistudio"` for both debug and release (no
+  debug suffix).
+- `app/build.gradle.kts` reads `-PappVersionCode` (default 1) and
+  `-PappVersionName` (default `0.1.0-dev`).
+- `build.yml`: `versionCode = github.run_number`, `versionName = 0.1.0-dev.<run_number>`.
+- `release.yml`: `versionCode = github.run_number`, `versionName = tag without leading v`
+  (for example `v0.1.0` → `0.1.0`). Workflow checks the built APK's values with
+  `aapt2`.
+- Output file naming in Releases: `NikonAIStudio-v0.1.0.apk` + `.sha256`.
+
+**Reason:** Matches master prompt and gives every release a monotonically
+increasing versionCode (GitHub run numbers only increase per workflow).
+
+**Trade-offs:** Build and Release workflows have separate run-number counters.
+A debug APK versionName is not compared against release versionName; only
+versionCode and signature matter for updates. Pushing more tags increments
+versionCode.
+
+**Revisit if:** Release cadence needs a versionCode scheme shared across
+workflows (for example deriving from tag or a single workflow).
+
+---
+
+## 2026-12-16 — CI workflow design and action pinning
+
+**Context:** Every push/PR must build; tags `v*` must produce a signed GitHub
+Release; dependencies must be cached; secrets must never be printed.
+
+**Options considered:** Single workflow vs two; third-party caching vs built-in.
+
+**Decision:** Two workflows:
+- `.github/workflows/build.yml` — triggers on push to any branch, pull requests,
+  and manual dispatch; `contents: read`; runs `lintDebug assembleDebug`,
+  verifies offline permissions and arm64-v8a, uploads debug APK and lint report
+  as workflow artifacts (14-day retention).
+- `.github/workflows/release.yml` — triggers on pushed tags `v*`;
+  `contents: write`; validates secrets, decodes keystore to runner temp, builds
+  signed release via `assembleRelease`, verifies with `apksigner` + `aapt2`,
+  publishes via `softprops/action-gh-release` with `fail_on_unmatched_files: true`.
+- `gradle/actions/setup-gradle@v6.5.0` explicitly uses `cache-provider: basic`
+  (MIT-licensed `actions/cache` wrapper, free for public and private repos)
+  instead of the default proprietary `enhanced` provider.
+- Action versions verified via GitHub API on 2026-12-16:
+  `actions/checkout@v7.0.1`, `actions/setup-java@v6.3.0`,
+  `actions/upload-artifact@v7.0.2`, `gradle/actions@v6.5.0`,
+  `android-actions/setup-android@v4.0.4`,
+  `softprops/action-gh-release@v3.0.6`.
+- Workflows checked locally with `actionlint` 1.7.12 (exit 0) and YAML parsing.
+
+**Reason:** Separate workflows keep release permissions off normal builds and
+avoid building releases on every branch push. Basic caching avoids adding a
+proprietary cache component and is free on all repo visibilities.
+
+**Trade-offs:** Action versions are pinned by tag, not commit SHA. Tags can be
+moved upstream; revisit if stricter supply-chain hardening is needed. Release
+and debug APK share the same signing key (personal keystore) for local preview.
+
+**Revisit if:** Actions require SHA pinning, cache storage limits become tight,
+or Build needs release-signing verification too.
+
+---
+
+## 2026-12-16 — Dark charcoal + gold UI, no dynamic color
+
+**Context:** Phase 0 needs a dark home screen that proves Compose, Material 3,
+resources, and theme setup on the S25 Ultra.
+
+**Options considered:** Material You dynamic color vs fixed brand palette.
+
+**Decision:**
+- Dark-only theme with charcoal (`Charcoal950/900/850/800`), gold accent
+  (`Gold500`, `Gold300`), warm white text, muted sand secondary text, success
+  green offline badge.
+- No dynamic color, no custom font files (system typography only).
+- Home screen shows brand, OFFLINE badge, hero copy, lens-mark preview card,
+  foundation card, next-milestone card, and version footer.
+- Launcher icon: vector adaptive icon with foreground, background color, round
+  variant, and monochrome layer for themed icons.
+
+**Reason:** Charcoal + subtle gold gives a calm, photo-focused studio feel and
+keeps Phase 0 resource size tiny. Fixed palette ensures the intended look on the
+S25 Ultra regardless of wallpaper.
+
+**Trade-offs:** No user-selectable themes yet. Launcher adaptive icons live in
+`res/mipmap-anydpi-v26/` with lint `ObsoleteSdkInt` disabled: during local
+testing AGP 9.5.3 did not merge a plain `mipmap-anydpi` folder, causing AAPT
+"resource mipmap/ic_launcher not found"; `mipmap-anydpi-v26` works and `minSdk`
+is 34, so the v26 qualifier is harmless.
+
+**Revisit if:** Brand redesign or accessibility contrast audit requires palette
+changes.
+
+---
+
+## 2026-12-16 — Minimal dependency footprint for Phase 0
+
+**Context:** Every dependency needs license, size, minSdk, and last release date
+documented. Unused libraries bloat the APK.
+
+**Options considered:** Add Room/WorkManager/ONNX/ExifInterface/test libraries
+early vs add only what Phase 0 uses.
+
+**Decision:** Only `core-ktx`, `lifecycle-runtime-ktx`, `activity-compose`,
+Compose BOM + UI + ui-graphics + ui-tooling-preview + Material3, plus debug-only
+ui-tooling. No test libraries, DI, Room, WorkManager, ONNX Runtime, ExifInterface,
+Coil, or navigation yet. Full audited list is in `docs/DEPENDENCIES.md`.
+
+**Reason:** Phase 0 is a shell; 65 resolved runtime artifacts (27.29 MiB of
+AAR/JAR downloads before R8 shrinking), all Apache-2.0, with max declared
+artifact minSdk 24 (below our minSdk 34). Signed release preview after R8 is
+about 1.36 MiB.
+
+**Trade-offs:** Phase 1/2 must add and document their own dependencies (and
+verify SDK compile requirements).
+
+**Revisit if:** Phase 1 introduces image decoding/EXIF/storage libraries.
+
+---
+
+## 2026-12-16 — Build performance flags
+
+**Context:** Gradle builds should be reproducible and reasonably fast on CI and
+local machines.
+
+**Options considered:** Default Gradle flags vs enable build cache and
+configuration cache.
+
+**Decision:** `gradle.properties` sets `org.gradle.caching=true` and
+`org.gradle.configuration-cache=true`; workflows use `--no-daemon` on clean
+runners. `gradle.properties` fixes JVM memory at 2048m and UTF-8.
+
+**Reason:** Configuration cache sped up repeated local tasks; clean CI runners
+do not benefit from a persistent daemon but `setup-gradle` caches dependencies.
+
+**Trade-offs:** Configuration cache requires build scripts to be compatible;
+the current scripts pass. If future plugins break configuration cache, disable
+it with a documented decision.
+
+**Revisit if:** A Phase 1/2 plugin is incompatible with configuration cache.

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nikon AI Studio</string>
+
+    <!-- Home screen -->
+    <string name="brand_overline">NIKON AI STUDIO</string>
+    <string name="badge_offline">OFFLINE</string>
+    <string name="home_headline">Natural colour.\nReal detail.</string>
+    <string name="home_subtitle">A private, offline JPEG studio for your Nikon Z50 II. Your originals stay untouched.</string>
+
+    <!-- Preview card -->
+    <string name="preview_label">WORKSPACE PREVIEW</string>
+    <string name="preview_phase">PHASE 0</string>
+    <string name="preview_title">Your photo will appear here</string>
+    <string name="preview_body">Photo Picker, EXIF-safe preview and editing arrive in Phase 1.</string>
+    <string name="preview_camera">NIKON Z50 II · JPEG</string>
+    <string name="preview_resolution">20.9 MP</string>
+
+    <!-- Foundation card -->
+    <string name="foundation_label">FOUNDATION</string>
+    <string name="foundation_title">A calm studio shell, ready for real work</string>
+    <string name="foundation_body">Phase 0 proves the build pipeline with a dark Compose interface, an offline release manifest and signed updates delivered through GitHub Releases.</string>
+    <string name="foundation_item_device_title">Galaxy S25 Ultra first</string>
+    <string name="foundation_item_device_body">Android 14+ (minSdk 34) · API 37 target · arm64-v8a only</string>
+    <string name="foundation_item_offline_title">Offline by design</string>
+    <string name="foundation_item_offline_body">No INTERNET permission in the release build. No account. No cloud processing.</string>
+    <string name="foundation_item_originals_title">Originals protected</string>
+    <string name="foundation_item_originals_body">Edits are planned as non-destructive steps, with exports saved to a separate folder.</string>
+
+    <!-- Next milestone -->
+    <string name="next_label">NEXT MILESTONE</string>
+    <string name="next_title">Phase 1 · Working editor</string>
+    <string name="next_body">Import a real Nikon JPEG, respect EXIF orientation and ICC colour, edit on a preview proxy and export JPEG at quality 95.</string>
+
+    <!-- Footer -->
+    <string name="footer_version">Version %1$s · Personal offline build</string>
+    <string name="footer_disclaimer">Not affiliated with Nikon. “Nikon” is a trademark of its owner.</string>
+</resources>

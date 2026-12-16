@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Compose draws the whole UI. This platform theme only controls the window
+      before Compose starts (including the Android 12+ splash screen).
+    -->
+    <style name="Theme.NikonAIStudio" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/charcoal_950</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">@color/charcoal_950</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

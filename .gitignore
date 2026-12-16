@@ -1,0 +1,32 @@
+# Gradle / Android build outputs
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# IDE files
+.idea/
+*.iml
+.DS_Store
+
+# Signing material — NEVER commit keystores or passwords
+*.jks
+*.keystore
+*.p12
+keystore.properties
+keystore-base64.txt
+*.b64
+signing-secrets.txt
+.env
+
+# Logs and local tooling
+*.log
+captures/
+.externalNativeBuild/
+.cxx/

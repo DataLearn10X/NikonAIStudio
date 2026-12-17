@@ -190,6 +190,9 @@ since at least 1.29.0). Planned mitigation, to be verified in the built APK:
 remove both permissions and the provider with `tools:node="remove"`, call
 `Os.setenv("ORT_DISABLE_TELEMETRY", "1", false)` before ORT loads, call
 `OrtEnvironment.setTelemetry(false)`, and extend the CI offline check to fail
-on any `INTERNET` permission or telemetry provider. Estimated release APK with
-the FP16 NAFNet model ≈ 93 MB (under the 150 MB cap); FP32 model would be
-≈ 148–156 MB (borderline/over).
+on any `INTERNET` permission or telemetry provider. **Validated in a staging
+harness only** (`NikonAIStudio-staging\bench-harness\`, not part of the app):
+its debug APK with ORT 1.32.0 + the FP16 NAFNet model is 93,052,229 B
+(88.74 MiB), SHA-256 `b35fe558…85ac42`, `arm64-v8a` only, zero permissions,
+and no telemetry provider after manifest stripping. FP32 model would be
+≈ 148–156 MB (borderline/over the cap).

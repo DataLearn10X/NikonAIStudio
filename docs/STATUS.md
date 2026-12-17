@@ -229,6 +229,17 @@ OOM, cancellable. Before implementation:
   `tools:node="remove"`, call `Os.setenv("ORT_DISABLE_TELEMETRY", "1", false)`
   before ORT loads, call `OrtEnvironment.setTelemetry(false)`, and extend the
   CI offline check to fail on `INTERNET` or the telemetry provider.
+- **Staging benchmark harness ready (not part of the app):**
+  `NikonAIStudio-staging\bench-harness\` — separate Java Android project
+  bundling ORT 1.32.0 + `nafnet-sidd-w32-fp16.onnx` to measure per-tile
+  latency (128/256/512, 4/8 threads, default EP vs XNNPACK), a 63-tile 12 MP
+  estimate, peak memory, cancel latency, and battery/thermal on the S25 Ultra.
+  Debug APK: 93,052,229 B (88.74 MiB), SHA-256 `b35fe558…85ac42`,
+  `arm64-v8a` only, **zero permissions** — validates the offline recipe
+  (ORT's `INTERNET` / `ACCESS_NETWORK_STATE` and telemetry provider stripped
+  via `tools:node="remove"`; `ORT_DISABLE_TELEMETRY=1` + `setTelemetry(false)`
+  in code). Run with `NikonAIStudio-staging\tools\run_bench_harness.ps1`
+  once the phone is connected. Pending device.
 - Reference-only lead (not downloaded): `litert-community/NAFNet-SIDD-width32-LiteRT`
   (MIT, LiteRT GPU/NPU). It is outside the pinned ONNX Runtime + XNNPACK
   architecture, so using it would need an explicit architecture decision.

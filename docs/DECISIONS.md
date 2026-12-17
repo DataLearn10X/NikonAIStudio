@@ -685,3 +685,32 @@ facts in `docs/DEPENDENCIES.md`, `docs/STATUS.md`, and staging license docs.
 **Revisit if:** Phase 2 starts (after Phase 1 device evidence + on-device
 NAFNet benchmark); then implement the four mitigations and extend the CI
 offline check to fail on `INTERNET` or `onnxruntime_telemetry_initializer`.
+
+---
+
+## 2026-12-17 — Staging benchmark harness for NAFNet on the S25 Ultra
+
+**Context:** The phone is still unavailable, but the Phase 2 model decision
+depends on a real-device measurement (PC estimate ~166 s for 12 MP vs the 30 s
+budget). To make the phone session one-click and to validate the ORT offline
+recipe early, a throwaway benchmark harness was built entirely in staging.
+
+**Decision:** Create `NikonAIStudio-staging\bench-harness\` — a separate Java
+Android project (NOT `NikonAIStudio/app`, never shipped) with ORT 1.32.0 +
+`nafnet-sidd-w32-fp16.onnx`. It removes ORT's `INTERNET`,
+`ACCESS_NETWORK_STATE`, and `TelemetryInitializer` via `tools:node="remove"`,
+calls `Os.setenv("ORT_DISABLE_TELEMETRY", "1", false)` and
+`OrtEnvironment.setTelemetry(false)`, then benchmarks tile sizes 128/256/512,
+4/8 threads, default EP vs explicit XNNPACK, a 63-tile 12 MP-equivalent grid,
+cancel latency, memory (`VmHWM`/`VmRSS`), and battery temperature.
+
+**Result (verified 2026-12-17):** debug APK built in 1m 46s —
+93,052,229 B (88.74 MiB), SHA-256 `b35fe558…85ac42`, `arm64-v8a` only,
+minSdk 34 / targetSdk 37, **zero permissions**, no telemetry provider in
+merged manifest or APK. Confirms the ~93 MB APK size estimate and the
+manifest-stripping recipe. Runner:
+`NikonAIStudio-staging\tools\run_bench_harness.ps1`. Device run pending.
+
+**Revisit if:** On-device results show NAFNet misses the 12 MP ≤ 30 s budget
+(then evaluate lighter denoisers or an approved alternative) or the harness
+fails at runtime on the phone (fix before app integration).

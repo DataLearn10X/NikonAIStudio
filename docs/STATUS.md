@@ -25,12 +25,12 @@ model passing review (see "Phase 2 gate" below).
 | Phase 3 | Not started | Rule-based Director, scene classification, clipping/noise/sharpness, skin-tone protection, highlight/shadow recovery, recommendations + override |
 | Phase 4 | Not started | 5 presets, batch editing, advanced export, AI 2x upscale (≤ 12 MP, ≤ 60 s), experimental 4x; staging PC eval of Real-ESRGAN done |
 | Phase 5 | Not started | 30-photo Nikon Z50 II test set (0/30), Samsung comparison, airplane-mode test, battery/thermal/memory tests, final signed release, rollback docs |
-| User-approved additions (2026-12-17) | Approved; staging research started | Portrait background blur (model screen done), gentle skin smoothing, lens finishing, AI 2x upscale, JPEG artifact reduction, People/Object Remover (generative — separate Generative Lab, post-Phase 5, budget blocked) — see `docs/ROADMAP.md` |
+| User-approved additions (2026-12-17) | Approved; staging models staged + smoke-tested (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified, PC smoke test done; AI 2x: Real-ESRGAN PC eval done; People/Object Remover: compact MI-GAN 28.08 MB (MIT) staged, fits APK math on paper (~118.3 MB), synthetic-hole smoke test passed (real-photo quality pending); gentle skin smoothing, lens finishing, JPEG artifact reduction not started — see `docs/ROADMAP.md` |
 
 **Blocked right now:** Galaxy S25 Ultra is not connected (`adb devices` empty on
 2026-12-17), so no phone evidence can be collected yet. Staging-only work
-continues meanwhile. Latest confirmed green CI: run `49982040487` (commit
-`a1b901b`).
+continues meanwhile. Latest confirmed green CI: run `49988669646` (commit
+`749ed29`, roadmap + scope additions docs).
 
 ## Phase 1 Definition of Done checklist
 
@@ -296,16 +296,32 @@ OOM, cancellable. Before implementation:
     `RealESRGAN_x2plus.onnx` (64 MB) 256² 3,505 ms (≈883 s extrapolated),
     27.66 dB → not preferred. Per-tile 512 px input fp32 output = 48 MB (x4v3)
     → downsample to 2x (12 MB) immediately before blending.
-  - Portrait blur metadata screen: `onnx-community/mediapipe_selfie_segmentation*`
-    (Apache-2.0, ONNX 462 KB fp32 / 251 KB fp16, input 256×144) and
-    `Xenova/modnet` (Apache-2.0, ONNX 25.9 MB fp32 / 13.0 MB fp16 / 6.6 MB
-    quantized, shortest edge 512) both run on existing ORT; not downloaded,
-    real-portrait edge quality untested.
-  - People/Object Remover screen: LaMa ONNX 208 MB (Apache-2.0, `Carve/LaMa-ONNX`),
-    OpenCV LaMa 92.6 MB (HF license not declared), other copies 183–207 MB or
-    unlicensed → **none fits the 150 MB APK cap** beside ORT + NAFNet (~57 MB
-    headroom). Deferred to post-Phase 5 Generative Lab; needs a compact
-    licensed model or separate optional offline package decision.
+  - Portrait blur staged + PC smoke test (`tools/stage_scope_models.py`,
+    `tools/eval_portrait_models.py`, `logs/portrait-models-pc-smoke.json`):
+    MediaPipe selfie segmentation ONNX (Apache-2.0, 0.25–0.46 MB, 3.5–6.4 ms
+    PC) and MODNet ONNX (Apache-2.0, 25.9 MB fp32 / 13.0 MB fp16 / 6.6 MB
+    quantized, 341.6 / 421.0 / 597.4 ms PC) staged in
+    `models/candidates/portrait-blur/`, SHA-256 verified (16 files, 0
+    mismatches). On one public-domain portrait (Obama official portrait) all
+    models detected the head/torso (bbox ≈ [0.05, 0.02, 0.85, 1.0]); MediaPipe
+    square vs MODNet masks IoU 0.984, MediaPipe fp32 = fp16 (1.0), MODNet
+    fp32 = fp16 (1.0). Smoke test only — real Nikon portrait edge/hair/glasses
+    quality + S25 Ultra timing still pending; not approved for app.
+  - People/Object Remover staged compact candidate: `Carve/LaMa-ONNX` 208 MB
+    and `opencv/inpainting_lama` 92.6 MB still do not fit the 150 MB APK cap.
+    **MI-GAN 512 pipeline** (`techycoder/migan-inpainting` mirror of
+    `andraniksargsyan/migan`; upstream `Picsart-AI-Research/MI-GAN` MIT,
+    `LICENSE` = `LICENSE-WEIGHTS` verified 2026-12-17) 28,079,181 B
+    (`models/candidates/inpaint-small/migan-pipeline-v2.onnx`, SHA-256
+    `6f1f3530…`) runs on ORT 1.32.0 (opset 17, uint8 image + mask → uint8
+    result, dynamic H/W, ~1.4 s per 512² on PC). Synthetic 96×96 checker hole
+    on two 512² crops: hole PSNR 6.35 → 19.37 dB and 5.83 → 21.40 dB,
+    outside-mask diff ≤ 4 u8. Budget on paper: 90,256,098 + 28,079,181 =
+    118,335,279 B vs 150 MB cap (~30 MiB left). DeepFill v2 quantized
+    (24.59 MB) rejected: ORT cannot load (`ExtractImagePatches`). Still
+    evaluation-only: real-photo removal quality, full-res ROI design,
+    on-device benchmark, and Generative Lab guardrails remain; deferred to
+    post-Phase 5.
   - Full note: `NikonAIStudio-staging\docs\SCOPE-ADDITIONS-RESEARCH.md`.
 
 ## Version pinning summary

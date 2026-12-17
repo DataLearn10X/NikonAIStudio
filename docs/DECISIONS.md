@@ -812,3 +812,57 @@ staging bullets), `NikonAIStudio-staging/docs/SCOPE-ADDITIONS-RESEARCH.md`,
 **Revisit if:** a compact licensed inpainting model is found; the user chooses
 a separate optional model package; or on-device benchmarks change which
 upscaler/denoiser is viable.
+
+---
+
+## 2026-12-17 - Scope-additions staging: portrait models + MI-GAN staged and smoke-tested
+
+**Context:** While the phone is still absent, the compact Tier 2 (portrait
+background blur) and Tier 3 (People/Object Remover) candidates from the
+metadata screen were downloaded into `NikonAIStudio-staging/models/candidates/`,
+SHA-256 verified against HF LFS metadata, and PC smoke-tested. Staging only -
+nothing added to `NikonAIStudio/app`.
+
+**Done (2026-12-17):**
+- Portrait blur (`models/candidates/portrait-blur/`, 16 files, 0 hash
+  mismatches): MediaPipe selfie segmentation (Apache-2.0, ONNX fp32 0.46 MB /
+  fp16 0.25 MB) and MODNet (Apache-2.0, fp32 25.9 MB / fp16 13.0 MB /
+  quantized 6.6 MB). PC smoke test on one public-domain portrait (official
+  Obama portrait): MediaPipe 3.5-6.4 ms/run, MODNet 341.6/421.0/597.4 ms;
+  MediaPipe square vs MODNet mask IoU 0.984, fp32 = fp16 equality; blurred
+  previews plausible. Smoke only - real Nikon portrait edge quality + S25
+  Ultra timing still untested; evaluation-only.
+- People/Object Remover: compact **MI-GAN 512 pipeline** staged
+  (`models/candidates/inpaint-small/migan-pipeline-v2.onnx`, 28,079,181 B,
+  SHA-256 `6f1f3530a1a2324b19752018ce756088b07973cda8d7d890034ace5c8a48c40b`,
+  mirror `techycoder/migan-inpainting` of `andraniksargsyan/migan`). **License
+  verified:** upstream `Picsart-AI-Research/MI-GAN` is MIT and both `LICENSE`
+  and `LICENSE-WEIGHTS` are MIT; HF `andraniksargsyan/migan` is MIT and its
+  pipeline hash matches. Graph: IR 8, opset 17, no contrib ops, `image` uint8
+  RGB + `mask` uint8 (255 keep / 0 fill) -> `result` uint8, dynamic H/W
+  (~1.4 s per run on PC CPU 4 threads). Synthetic 96x96 checker-hole test on
+  two 512x512 crops: hole PSNR 6.35 -> 19.37 dB and 5.83 -> 21.40 dB,
+  outside-mask mean diff <= 0.001 (max 4 u8). **Budget on paper:** release
+  harness (ORT + NAFNet FP16) 90,256,098 B + 28,079,181 B = 118,335,279 B
+  (112.86 MiB) vs 150,000,000 B cap, ~30.2 MiB left for app code/resources.
+- DeepFill v2 quantized (24.59 MB) staged then rejected: ORT 1.32.0 cannot
+  load it (`INVALID_GRAPH`, op `ExtractImagePatches` unimplemented).
+- Tools added in staging: `tools/stage_scope_models.py`,
+  `tools/eval_portrait_models.py`, `tools/eval_inpaint_small.py`; data in
+  `logs/portrait-models-pc-smoke.json`, `logs/inpaint-small-pc-smoke.json`,
+  `logs/eval-portrait-source.json`; write-up in
+  `NikonAIStudio-staging/docs/SCOPE-ADDITIONS-RESEARCH.md` section 4-5.
+
+**Decision:** MI-GAN is now the leading evaluation candidate for the Tier 3
+Generative Lab (it replaces the earlier "no screened model fits" status), but
+it is **not approved for app use**. Before any approval: real-photo
+object/person removal tests, full-resolution 512x512 ROI workflow design,
+S25 Ultra timing/memory, and a real release-APK build including all assets.
+Portrait models remain evaluation-only pending real Nikon portrait tests and
+device timing. All generative guardrails are unchanged (separate Generative
+Lab UI/code, default OFF, explicit opt-in per action, "AI-generated" label +
+metadata tag, original never overwritten, offline, hard budgets).
+
+**Revisit if:** MI-GAN performs poorly on real photos, the release APK with
+ORT + NAFNet + MI-GAN (+ optional portrait model) approaches the 150 MB cap,
+or on-device benchmarks fail the phase budgets.

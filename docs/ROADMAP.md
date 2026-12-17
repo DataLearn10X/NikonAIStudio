@@ -46,7 +46,7 @@ post-Phase 5 **Generative Lab**, never in front of the current gates.
 
 | Feature | Planned phase | Staging status (2026-12-17) | Notes |
 |---|---|---|---|
-| AI Portrait Background Blur (bokeh) | After Phase 4 (optional module) | Metadata screen: `onnx-community/mediapipe_selfie_segmentation*` (Apache-2.0, ONNX 462 KB fp32 / 251 KB fp16, input 256×144) and `Xenova/modnet` (Apache-2.0, 25.9 MB fp32 / 13.0 MB fp16 / 6.6 MB quantized, shortest edge 512) both run on existing ORT | Default OFF; manual toggle + strength; edge/hair quality on real Nikon portraits must be tested; no new runtime dependency |
+| AI Portrait Background Blur (bokeh) | After Phase 4 (optional module) | Staged + PC smoke test: MediaPipe selfie segmentation (Apache-2.0, ONNX 0.25–0.46 MB, 3.5–6.4 ms PC) and MODNet (Apache-2.0, 25.9 MB fp32 / 13.0 MB fp16 / 6.6 MB quantized, 342–597 ms PC) in `models/candidates/portrait-blur/`, SHA-256 verified; on one public-domain portrait, square MediaPipe vs MODNet mask IoU 0.984, plausible blurred-background preview | Default OFF; manual toggle + strength; edge/hair/glasses quality on real Nikon portraits + S25 Ultra timing must be tested; no new runtime dependency; not approved for app |
 | Gentle skin smoothing | Phase 3/4 | Not started | Face/skin mask + mild edge-preserving smoothing; strength clamp + skin guardrail |
 | Lens finishing | Phase 4 | Not started | Vignette, subtle film grain, natural contrast; off by default |
 
@@ -54,7 +54,7 @@ post-Phase 5 **Generative Lab**, never in front of the current gates.
 
 | Feature | Planned phase | Staging status (2026-12-17) | Notes |
 |---|---|---|---|
-| People / Object Remover (inpainting with user mask brush) | Post-Phase 5, separate "Generative Lab" | Model screen: `Carve/LaMa-ONNX` Apache-2.0 208 MB; `opencv/inpainting_lama` 92.6 MB (HF license not declared); other copies 183–207 MB or unlicensed. **None fits the 150 MB APK cap** beside ORT + NAFNet (~57 MB headroom) | Needs a compact licensed model (< ~40 MB) or a separate optional offline package (explicit approval required). Guardrails below are mandatory |
+| People / Object Remover (inpainting with user mask brush) | Post-Phase 5, separate "Generative Lab" | LaMa 92.6–208 MB does not fit. Compact candidate staged: **MI-GAN 512 pipeline** (`techycoder/migan-inpainting` mirror of `andraniksargsyan/migan`; upstream `Picsart-AI-Research/MI-GAN` MIT, code + weights licenses verified) 28,079,181 B, ORT-loadable (uint8 image + mask → uint8 result, dynamic H/W, ~1.4 s/512² PC). Release harness + MI-GAN = 118.3 MB vs 150 MB cap on paper. Synthetic 96² checker-hole test 6.35→19.37 dB / 5.83→21.40 dB (outside mask ≤4 u8) — smoke only. DeepFill v2 rejected (ORT load fails) | Evaluation-only, not approved. Real-photo removal quality, full-res 512² ROI workflow, S25 Ultra benchmark, and real release-APK size check pending. Guardrails below are mandatory |
 | Sky replacement / generative expand | Not requested explicitly; same guardrails if requested later | — | Master prompt lists these as out-of-scope unless explicitly approved |
 
 **Generative guardrails (master prompt §7 and §16 rules 8, 20):**
@@ -81,8 +81,10 @@ post-Phase 5 **Generative Lab**, never in front of the current gates.
 5. Tier 2 optional AI Portrait Background Blur (after real-portrait validation).
 6. Phase 5: 30-photo test set, Samsung comparison, battery/thermal/memory,
    final signed release, rollback docs.
-7. Post-Phase 5: Generative Lab (People/Object Remover) once a model fits the
-   budget or a separate optional package is approved.
+7. Post-Phase 5: Generative Lab (People/Object Remover) — leading staging
+   candidate is MI-GAN (28 MB, MIT, fits APK math on paper); validate on real
+   photos + ROI workflow + on-device speed before approval, else a compact
+   model or separate optional package decision is needed.
 
 ## 4. Hard budgets (unchanged, master prompt §5)
 

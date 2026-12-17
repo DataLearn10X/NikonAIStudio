@@ -29,7 +29,7 @@ model passing review (see "Phase 2 gate" below).
 | 20 MP export ≤ 15 s | **Pending** | Measured on-device export time shown in success dialog; step 10 |
 | History persists across reopen/force-close | **Done in code; device proof pending** | Room + conflated `Channel` save on dedicated `saveScope`; step 8 |
 | Metadata: orientation normalized to 1, capture tags preserved, `Software = Nikon AI Studio` | **Done in code; device proof pending** | `ExifMetadataWriter`; step 12 |
-| Offline (no `INTERNET` permission) | **Verified in built APKs** | `aapt2 dump permissions` on local debug and unsigned release APKs: only auto-generated `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; airplane-mode run in step 13 |
+| Offline (no `INTERNET` permission) | **Verified in built APKs** | `aapt2 dump permissions` on the signed `v0.2.0` Release APK plus local debug and unsigned release APKs: only auto-generated `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; airplane-mode run in step 13 |
 
 ## Phase 1 CI and Release evidence (2026-12-17)
 
@@ -194,14 +194,32 @@ OOM, cancellable. Before implementation:
 - Staging candidates are still **not approved**: SCUNet license is ambiguous;
   smol NAFNet weights are missing `model.onnx_data` (371.93 MB) and are not
   mobile-viable.
-- New evaluation lead found 2026-12-17 (not downloaded, not approved):
-  `tomfl/obscura-models` NAFNet-SIDD-width32 ONNX (MIT, upstream
-  `megvii-research/NAFNet`, FP32 117 MB / FP16 59 MB, opset 17, input
-  `input` → `output` float32 NCHW RGB 0–1, tile-friendly multiples of 16) and
-  `litert-community/NAFNet-SIDD-width32-LiteRT` (MIT, LiteRT GPU/CPU). Needs
-  staging review, on-device benchmark, and model card before any `app/` asset.
-- ONNX Runtime dependency itself must be audited (license, size, minSdk,
-  release date) and added to `docs/DEPENDENCIES.md` before use.
+- **Staged for evaluation 2026-12-17 (staging only — nothing in `app/`):**
+  NAFNet-SIDD-width32 ONNX from `tomfl/obscura-models` (MIT, upstream
+  `megvii-research/NAFNet` © 2022 megvii-model; upstream LICENSE also carries
+  the Apache-2.0 BasicSR notice). FP32 117,085,438 B
+  (`092dc378…74647a`) and FP16 58,957,563 B (`74bb136d…271f581`) downloaded to
+  `NikonAIStudio-staging\models\candidates\nafnet-sidd-w32\`; both SHA-256
+  match the host card. Graph: opset 17, self-contained (no external data),
+  input `input` → output `output`, float32 NCHW RGB 0–1, H/W multiples of 16,
+  output must be clipped to [0, 1]. Model card:
+  `MODEL-CARD.md` in that folder; PC eval data:
+  `NikonAIStudio-staging\logs\nafnet-w32-pc-eval.json`.
+- **Speed risk (PC CPU EP, 4 threads, not an S25 Ultra measurement):** a 512²
+  tile takes ~2.63 s (FP32) / ~2.95 s (FP16); 12 MP with 512 px tiles and
+  32 px overlap needs ~63 tiles → ~166–186 s estimated on this PC, far above
+  the 12 MP ≤ 30 s Phase 2 budget. FP16 is not faster on CPU EP (only halves
+  asset size). Must be measured on the S25 Ultra before approval; if it misses
+  30 s, evaluate lighter models or a documented alternative.
+- **ONNX Runtime dependency (not added to `app/`):** latest
+  `com.microsoft.onnxruntime:onnxruntime-android` is 1.32.0 — MIT, AAR
+  59,335,382 B (56.6 MiB), published 2026-11-13 on Maven Central. ORT 59 MB +
+  FP16 model 59 MB + app ≈ 121 MB, inside the 150 MB APK cap but tight;
+  FP32 (117 MB) would exceed the cap. Needs a full dependency audit entry
+  before use.
+- Reference-only lead (not downloaded): `litert-community/NAFNet-SIDD-width32-LiteRT`
+  (MIT, LiteRT GPU/NPU). It is outside the pinned ONNX Runtime + XNNPACK
+  architecture, so using it would need an explicit architecture decision.
 
 ## Version pinning summary
 
@@ -247,5 +265,6 @@ OOM, cancellable. Before implementation:
    success dialog with the measured time and the Diagnostics encoder check),
    the shared `studio.log`, and the phone model + Android build number.
 2. Also complete the still-pending Phase 0 device + keystore-backup proof.
-3. Only after Phase 1 DoD evidence: stage and evaluate a licensed denoiser
-   model (see Phase 2 gate) before adding ONNX Runtime or any model to `app/`.
+3. Only after Phase 1 DoD evidence: benchmark the staged NAFNet-SIDD-width32
+   candidate on the S25 Ultra (see Phase 2 gate) before adding ONNX Runtime or
+   any model to `app/`.

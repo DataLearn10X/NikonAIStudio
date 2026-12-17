@@ -610,3 +610,41 @@ warnings: removed the empty `super.onCleared()`, converted `recent_count` to a
 
 **Revisit if:** A device on Android 14–16 shows preview/export colour drift
 caused by the window colour space.
+
+---
+
+## 2026-12-17 — Phase 2 gate: staging-only model evaluation while device proof is pending
+
+**Context:** After the v0.2.0 release the user asked to proceed to the next
+phase. The master prompt says each phase starts only after the previous
+phase's DoD is verified with evidence; Phase 1 DoD still needs Galaxy S25
+Ultra evidence (export time ≤ 15 s, orientation, slider feel, etc.), and
+Phase 2 requires a licensed, mobile-viable denoiser passing an on-device
+12 MP ≤ 30 s benchmark.
+
+**Options considered:**
+1. Add ONNX Runtime + a bundled model to `app/` immediately.
+2. Do only staging evaluation work (download, license verification, graph and
+   PC smoke tests, model card, dependency metadata) until Phase 1 device
+   evidence and an on-device benchmark exist.
+
+**Decision:** Option 2. Staged NAFNet-SIDD-width32 ONNX (FP32 + FP16) from
+`tomfl/obscura-models` under
+`NikonAIStudio-staging\models\candidates\nafnet-sidd-w32\` with a model card,
+verified SHA-256, upstream MIT/BasicSR-Apache-2.0 license copy, and PC CPU
+evaluation. Checked ONNX Runtime Android 1.32.0 metadata (MIT, 59.3 MB AAR).
+**No ONNX Runtime dependency or model asset was added to `app/`.**
+
+**Reason:** The model's license is clear, but the PC CPU estimate (512² tile
+≈ 2.63 s FP32 → ~166 s for 63 tiles at 12 MP) suggests it may miss the 30 s
+budget; shipping it before on-device measurement would violate the "never
+pretend a feature works before testing" rule and the phase gate.
+
+**Trade-offs:** Phase 2 implementation waits for phone evidence; staging now
+has a concrete, license-clean candidate to benchmark the moment the phone is
+available (and a clear fallback path: lighter denoiser or explicit
+architecture decision if ORT CPU EP is too slow).
+
+**Revisit if:** Phase 1 DoD evidence arrives (then benchmark on the S25 Ultra)
+or the user explicitly approves an architecture change (for example a
+GPU/NPU LiteRT path) before device proof.

@@ -759,3 +759,56 @@ checks when Phase 2 starts. Recorded in `docs/DEPENDENCIES.md`,
 **Revisit if:** the built APK ever shows `INTERNET`/`ACCESS_NETWORK_STATE` or
 `onnxruntime_telemetry_initializer` in its manifest (CI must fail), or a
 future ORT version changes its consumer keep rules.
+
+---
+
+## 2026-12-17 — User-approved scope additions (Tier 1–3) and staging findings
+
+**Context:** The user asked for AI blur/softening, face/people removal, and a
+DSLR-like look. After an explanation of what is in scope, the user approved
+adding the suggested Tier 1–3 features (2026-12-17) and asked for a
+running/pending update after every session.
+
+**Scope recorded (full map: `docs/ROADMAP.md`):**
+- Tier 1 (fits existing phases): AI denoise (Phase 2), AI 2x upscale (Phase 4),
+  rule-based Director (Phase 3), 5 natural presets + Portrait Soft look
+  (Phase 4), skin-tone protection + highlight/shadow recovery (Phase 3), JPEG
+  artifact reduction + luminance-only sharpening (Phase 2/3 detail engine).
+- Tier 2 (small models/classical): AI portrait background blur, gentle skin
+  smoothing, lens finishing (vignette/grain/contrast).
+- Tier 3 (generative, explicitly approved by the user): People/Object Remover
+  (mask-brush inpainting) in a separate post-Phase 5 "Generative Lab"; sky
+  replacement/generative expand only if requested later.
+
+**Constraints kept:** phases sequential; gate unchanged (Phase 1 device proof
+first, then S25 Ultra NAFNet benchmark before Phase 2 app integration). No
+Phase 2+ code/deps/assets in `app/` yet. Generative features must be a separate
+UI/code section, default OFF, explicit opt-in per action, UI "AI-generated"
+label + metadata tag, never overwrite the original, and stay inside the 150 MB
+APK / memory budgets.
+
+**Staging findings (2026-12-17, no downloads into app):**
+- Real-ESRGAN 2x PC eval: `realesr-general-x4v3` (2.34 MiB, BSD-3) is the
+  leading 2x candidate: 512² tile 4,528 ms on PC CPU (12 MP 63-tile rough
+  estimate ≈285 s vs 60 s budget — on-device unproven); synthetic PSNR
+  29.11 dB vs 27.40 dB bilinear after 4x→2x downsample. `RealESRGAN_x2plus`
+  (64 MB) is ~3.3× slower and did not beat bilinear on the synthetic test →
+  not preferred. 512 px input x4 tile output = 48 MB fp32 → downsample to 2x
+  per tile before blending; 12 MP 2x = 48 MP (> 24 MP default cap, ≤ 50 MP
+  hard cap) needs explicit opt-in.
+- Portrait blur: MediaPipe selfie segmentation ONNX (Apache-2.0, 0.25–0.46 MB)
+  and MODNet ONNX (Apache-2.0, 6.6–25.9 MB) are viable ORT-only candidates;
+  real-portrait edge quality still to be tested.
+- Object removal: LaMa 208 MB (Apache-2.0) / OpenCV LaMa 92.6 MB (license not
+  declared) / other copies unlicensed or 183–207 MB — none fits the ~57 MB
+  APK headroom beside ORT + NAFNet. Deferred; needs a compact licensed model
+  (<~40 MB) or a separate optional offline package decision.
+
+**Recorded:** `docs/ROADMAP.md` (new), `docs/STATUS.md` (progress dashboard +
+staging bullets), `NikonAIStudio-staging/docs/SCOPE-ADDITIONS-RESEARCH.md`,
+`NikonAIStudio-staging/models/README.md`, `logs/realesrgan-pc-eval.json`,
+`logs/scope-model-screen.json`.
+
+**Revisit if:** a compact licensed inpainting model is found; the user chooses
+a separate optional model package; or on-device benchmarks change which
+upscaler/denoiser is viable.

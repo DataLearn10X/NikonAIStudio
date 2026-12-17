@@ -15,6 +15,23 @@ Phase 2 (AI engine) has **not** started. It is gated on: (1) Phase 1 DoD
 evidence from the phone, and (2) a licensed, mobile-viable on-device denoiser
 model passing review (see "Phase 2 gate" below).
 
+## Progress at a glance (2026-12-17)
+
+| Track | Status | What is running / what is left |
+|---|---|---|
+| Phase 0 | Code + release done; device proof pending | Phone install/launch/dark-UI/airplane-mode proof + offline keystore-backup confirmation |
+| Phase 1 | Code + signed `v0.2.0` done; **device proof 0/15** | `docs/PHASE-1-TESTING.md` steps 1–15 on the S25 Ultra (Airplane mode) |
+| Phase 2 | **0% in `app/`**; staging prep complete | Gate: Phase 1 device evidence + S25 Ultra NAFNet 12 MP ≤ 30 s benchmark. Then ORT 1.32.0 + FP16 NAFNet tiled denoise, cancellable, quality delta |
+| Phase 3 | Not started | Rule-based Director, scene classification, clipping/noise/sharpness, skin-tone protection, highlight/shadow recovery, recommendations + override |
+| Phase 4 | Not started | 5 presets, batch editing, advanced export, AI 2x upscale (≤ 12 MP, ≤ 60 s), experimental 4x; staging PC eval of Real-ESRGAN done |
+| Phase 5 | Not started | 30-photo Nikon Z50 II test set (0/30), Samsung comparison, airplane-mode test, battery/thermal/memory tests, final signed release, rollback docs |
+| User-approved additions (2026-12-17) | Approved; staging research started | Portrait background blur (model screen done), gentle skin smoothing, lens finishing, AI 2x upscale, JPEG artifact reduction, People/Object Remover (generative — separate Generative Lab, post-Phase 5, budget blocked) — see `docs/ROADMAP.md` |
+
+**Blocked right now:** Galaxy S25 Ultra is not connected (`adb devices` empty on
+2026-12-17), so no phone evidence can be collected yet. Staging-only work
+continues meanwhile. Latest confirmed green CI: run `49982040487` (commit
+`a1b901b`).
+
 ## Phase 1 Definition of Done checklist
 
 | Requirement | Status | Evidence / what is missing |
@@ -268,6 +285,28 @@ OOM, cancellable. Before implementation:
 - Reference-only lead (not downloaded): `litert-community/NAFNet-SIDD-width32-LiteRT`
   (MIT, LiteRT GPU/NPU). It is outside the pinned ONNX Runtime + XNNPACK
   architecture, so using it would need an explicit architecture decision.
+- **Scope-additions staging research (2026-12-17, staging only — nothing in
+  `app/`):**
+  - Real-ESRGAN PC evaluation (`tools/eval_realesrgan.py`,
+    `logs/realesrgan-pc-eval.json`; CPU EP 4 threads, synthetic): 2x upscale
+    candidate `realesr-general-x4v3.onnx` (2.34 MiB, BSD-3) 128² 245.7 ms /
+    256² 1,056.3 ms / 512² 4,528.3 ms → 12 MP 63-tile rough estimate ≈285 s
+    (PC; 60 s budget, on-device unproven); 4x output downsampled 2×2 gave
+    29.11 dB PSNR vs 27.40 dB bilinear on the 1024×768 synthetic scene.
+    `RealESRGAN_x2plus.onnx` (64 MB) 256² 3,505 ms (≈883 s extrapolated),
+    27.66 dB → not preferred. Per-tile 512 px input fp32 output = 48 MB (x4v3)
+    → downsample to 2x (12 MB) immediately before blending.
+  - Portrait blur metadata screen: `onnx-community/mediapipe_selfie_segmentation*`
+    (Apache-2.0, ONNX 462 KB fp32 / 251 KB fp16, input 256×144) and
+    `Xenova/modnet` (Apache-2.0, ONNX 25.9 MB fp32 / 13.0 MB fp16 / 6.6 MB
+    quantized, shortest edge 512) both run on existing ORT; not downloaded,
+    real-portrait edge quality untested.
+  - People/Object Remover screen: LaMa ONNX 208 MB (Apache-2.0, `Carve/LaMa-ONNX`),
+    OpenCV LaMa 92.6 MB (HF license not declared), other copies 183–207 MB or
+    unlicensed → **none fits the 150 MB APK cap** beside ORT + NAFNet (~57 MB
+    headroom). Deferred to post-Phase 5 Generative Lab; needs a compact
+    licensed model or separate optional offline package decision.
+  - Full note: `NikonAIStudio-staging\docs\SCOPE-ADDITIONS-RESEARCH.md`.
 
 ## Version pinning summary
 

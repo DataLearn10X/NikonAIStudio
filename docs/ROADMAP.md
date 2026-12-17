@@ -1,0 +1,108 @@
+# Nikon AI Studio — Roadmap & Scope
+
+**Last updated:** 2026-12-17
+**Source of truth for phases and budgets:** `NikonAIStudio-MASTER-PROMPT-v2.md`
+(§5 hard budgets, §7 scope control, §14 phases + DoD).
+**Related:** [`STATUS.md`](STATUS.md) · [`BENCHMARKS.md`](BENCHMARKS.md) ·
+[`DECISIONS.md`](DECISIONS.md) · [`DEPENDENCIES.md`](DEPENDENCIES.md)
+
+Status legend: **Done (code + release)** — implemented, built, released; device
+proof may still be pending. **Staging** — evaluated outside `app/` only; not in
+the app. **Not started** — no code yet. **Gate** — waiting on a previous DoD.
+
+## 1. Phase dashboard (as of 2026-12-17)
+
+| Phase | Status | Done | Left / gate |
+|---|---|---|---|
+| 0 — Environment & first APK | Code + release done; device proof pending | GitHub repo, CI, signed `v0.1.0`, docs, release verification | S25 Ultra install/launch/dark-UI/airplane-mode proof; offline keystore-backup confirmation |
+| 1 — Working editor | Code + release done (`v0.2.0`); **device proof 0/15** | 11 sliders, compare (toggle + hold), undo/redo/reset, Room history, JPEG 90/95/100 export, EXIF metadata writer, offline manifest, Diagnostics | `docs/PHASE-1-TESTING.md` steps 1–15 on the Galaxy S25 Ultra (real Nikon JPEGs, 20 MP export ≤ 15 s, gravity/EXIF checks, Airplane mode) |
+| 2 — AI engine | **Not started in `app/`**; staging prep done | NAFNet-SIDD-width32 FP16 candidate + model card; ORT 1.32.0 audit, manifest stripping + R8 check; benchmark harness APK; PC sanity + tiling prototype; golden vectors; integration plan | **Gate:** Phase 1 device evidence **and** S25 Ultra benchmark (12 MP ≤ 30 s, memory ≤ ~400 MB, cancellation). Then integrate ORT + tiled denoise + measured quality delta |
+| 3 — Intelligent editing | Not started | — | **Gate:** Phase 2 DoD. Rule-based Director: scene class (portrait/landscape/wildlife/other), clipping/noise/sharpness, face/skin regions, white balance, preset + strength recommendation, user override, guardrails |
+| 4 — Professional editing | Not started | Real-ESRGAN staging PC evaluation for the 2x candidate | **Gate:** Phase 3 DoD. 5 presets tuned + benchmarked, batch editing, advanced export controls (24 MP default / 50 MP hard cap), AI 2x upscale (input ≤ 12 MP, ≤ 60 s), experimental 4x (input ≤ 3 MP), guardrail tests |
+| 5 — Testing & release | Not started | — | 30-photo Nikon Z50 II test set (0/30), Samsung comparison protocol, airplane-mode test, battery/thermal/memory tests, final signed release, backup + rollback docs |
+
+**Current blocker:** no Galaxy S25 Ultra connected (`adb devices` empty on
+2026-12-17). Everything phone-dependent waits on that.
+
+## 2. Feature backlog (including user-approved additions, 2026-12-17)
+
+On 2026-12-17 the user approved adding the suggested Tier 1–3 features
+(recorded in `DECISIONS.md`). They are scheduled into the existing phases or a
+post-Phase 5 **Generative Lab**, never in front of the current gates.
+
+### Tier 1 — fits the existing plan (natural DSLR look)
+
+| Feature | Planned phase | Staging status (2026-12-17) | Notes |
+|---|---|---|---|
+| AI Denoise | Phase 2 | NAFNet w32 FP16 staged; PC sanity 20.36 → 26.88 dB on synthetic; tiling prototype PSNR 40.65 dB tiled vs full; on-device benchmark pending | 12 MP ≤ 30 s; strength/blend control likely needed (texture smoothing seen on synthetic) |
+| AI 2x Upscale | Phase 4 (master prompt "later phases") | Real-ESRGAN PC eval done: `realesr-general-x4v3` (2.3 MiB, BSD-3) leading candidate, 512² tile 4.53 s PC, 12 MP PC estimate ≈285 s vs 60 s budget; `RealESRGAN_x2plus` 64 MB and slower → not preferred | input ≤ 12 MP; 2x of 12 MP = 48 MP (> 24 MP default cap, ≤ 50 MP hard cap) → explicit opt-in; real-photo quality + S25 Ultra benchmark pending |
+| AI Director (auto enhance) | Phase 3 | Not started | Rule-based v1 per master prompt; scene classification, clipping, noise, sharpness, skin detection; recommendation + strength + manual override |
+| 5 Natural Presets | Phase 4 | Not started | Nikon Natural Pro, Golden Travel, Landscape Pro, Portrait Natural, Low Light Recovery |
+| Portrait Soft look | Phase 4 (preset) | Not started | Existing Texture/Clarity negative + low Sharpening + skin protection; no extra model |
+| Skin-tone protection + highlight/shadow recovery | Phase 3 | Not started | Guardrail: skin ΔE2000 ≤ 3, no plastic skin, protect highlights |
+| JPEG artifact reduction + luminance-only sharpening | Phase 2/3 detail engine | Not started (classical) | Halo-controlled, luminance-only; complements denoise |
+
+### Tier 2 — approved, small models or classical algorithms
+
+| Feature | Planned phase | Staging status (2026-12-17) | Notes |
+|---|---|---|---|
+| AI Portrait Background Blur (bokeh) | After Phase 4 (optional module) | Metadata screen: `onnx-community/mediapipe_selfie_segmentation*` (Apache-2.0, ONNX 462 KB fp32 / 251 KB fp16, input 256×144) and `Xenova/modnet` (Apache-2.0, 25.9 MB fp32 / 13.0 MB fp16 / 6.6 MB quantized, shortest edge 512) both run on existing ORT | Default OFF; manual toggle + strength; edge/hair quality on real Nikon portraits must be tested; no new runtime dependency |
+| Gentle skin smoothing | Phase 3/4 | Not started | Face/skin mask + mild edge-preserving smoothing; strength clamp + skin guardrail |
+| Lens finishing | Phase 4 | Not started | Vignette, subtle film grain, natural contrast; off by default |
+
+### Tier 3 — Generative Lab (explicitly approved, separate from enhancement)
+
+| Feature | Planned phase | Staging status (2026-12-17) | Notes |
+|---|---|---|---|
+| People / Object Remover (inpainting with user mask brush) | Post-Phase 5, separate "Generative Lab" | Model screen: `Carve/LaMa-ONNX` Apache-2.0 208 MB; `opencv/inpainting_lama` 92.6 MB (HF license not declared); other copies 183–207 MB or unlicensed. **None fits the 150 MB APK cap** beside ORT + NAFNet (~57 MB headroom) | Needs a compact licensed model (< ~40 MB) or a separate optional offline package (explicit approval required). Guardrails below are mandatory |
+| Sky replacement / generative expand | Not requested explicitly; same guardrails if requested later | — | Master prompt lists these as out-of-scope unless explicitly approved |
+
+**Generative guardrails (master prompt §7 and §16 rules 8, 20):**
+1. Separate code package, separate UI section ("Generative Lab"), visually
+   distinct from enhancement tools.
+2. Default OFF; never auto-applied; explicit per-action opt-in/confirmation.
+3. UI label "AI-generated"; exported file carries an AI-generated metadata tag
+   (separate from the enhancement-only path).
+4. Original never overwritten; non-destructive history entry; export as new
+   file to `Pictures/NikonAIStudio`.
+5. Offline only; verified license; model card with on-device benchmark before
+   integration.
+6. Hard budgets still apply (≤ 150 MB APK, memory, thermal). If it cannot fit,
+   propose a bounded version or separate package — never silently exceed.
+
+## 3. Priority order
+
+1. Phone proof: Phase 0 device + keystore backup; Phase 1 steps 1–15 (`v0.2.0`).
+2. NAFNet on-device benchmark → Phase 2 AI denoise in the app (ORT hardened,
+   tiled, cancellable, quality delta on real Nikon JPEGs).
+3. Phase 3 Director rules + skin protection + highlight/shadow recovery.
+4. Phase 4: 5 presets, Portrait Soft, lens finishing, batch editing, advanced
+   export, AI 2x upscale (benchmark-gated), experimental 4x.
+5. Tier 2 optional AI Portrait Background Blur (after real-portrait validation).
+6. Phase 5: 30-photo test set, Samsung comparison, battery/thermal/memory,
+   final signed release, rollback docs.
+7. Post-Phase 5: Generative Lab (People/Object Remover) once a model fits the
+   budget or a separate optional package is approved.
+
+## 4. Hard budgets (unchanged, master prompt §5)
+
+| Resource | Budget |
+|---|---|
+| Preview proxy | ≤ 2048 px long edge |
+| Peak working memory | ≤ ~400 MB |
+| Single bitmap | ≤ 500 MB |
+| Export output | 50 MP hard cap, 24 MP default |
+| 2x upscaling | input ≤ 12 MP, ≤ 60 s |
+| 4x upscaling | input ≤ 3 MP, ≤ 60 s class budget, labelled "experimental" |
+| AI tile size | 512 px with 32 px overlap, feathered blending |
+| AI denoise (12 MP) | ≤ 30 s |
+| Non-AI full-res export (20 MP) | ≤ 15 s |
+| APK size | ≤ 150 MB with bundled models |
+| ABI | `arm64-v8a` only |
+| Offline | no `INTERNET` permission (and no `ACCESS_NETWORK_STATE` once ORT is added) |
+
+## 5. How progress is reported
+
+Every work session updates `docs/STATUS.md` ("Progress at a glance") with:
+what is running now, what completed, and what is still pending/blocked.
+Phone-dependent evidence is never claimed without screenshots/logs.

@@ -195,4 +195,10 @@ harness only** (`NikonAIStudio-staging\bench-harness\`, not part of the app):
 its debug APK with ORT 1.32.0 + the FP16 NAFNet model is 93,052,229 B
 (88.74 MiB), SHA-256 `b35fe558…85ac42`, `arm64-v8a` only, zero permissions,
 and no telemetry provider after manifest stripping. FP32 model would be
-≈ 148–156 MB (borderline/over the cap).
+≈ 148–156 MB (borderline/over the cap). **R8 release check** (staging harness,
+`isMinifyEnabled = true`, no keep rules): build succeeded; release APK
+90,256,098 B (86.07 MiB), SHA-256 `93a7f658…d0b752`, zero permissions, no
+telemetry provider, ORT JNI classes retained without app keep rules.
+Residual: ORT's consumer `proguard.txt` force-keeps `TelemetryInitializer`,
+`HttpClient*`, `HttpClientRequest*`, so inert telemetry classes remain in the
+DEX; the removed provider + `ORT_DISABLE_TELEMETRY=1` make them unreachable.

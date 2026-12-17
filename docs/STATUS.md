@@ -257,6 +257,14 @@ OOM, cancellable. Before implementation:
   via `tools:node="remove"`; `ORT_DISABLE_TELEMETRY=1` + `setTelemetry(false)`
   in code). Run with `NikonAIStudio-staging\tools\run_bench_harness.ps1`
   once the phone is connected. Pending device.
+- **Staging R8 release check (harness, mirrors app):** `isMinifyEnabled = true`
+  + no project keep rules → BUILD SUCCESSFUL in 19s; release APK 90,256,098 B
+  (86.07 MiB), SHA-256 `93a7f658…d0b752`, zero permissions, no telemetry
+  provider in manifest, v2-signed (debug key, staging only). ORT JNI classes
+  survive R8 without keep rules. Residual: ORT's consumer `proguard.txt`
+  force-keeps `TelemetryInitializer` / `HttpClient*` / `HttpClientRequest*`
+  (inert classes remain in the 53 KB DEX; provider removed so nothing
+  instantiates them, env latch stays the native control).
 - Reference-only lead (not downloaded): `litert-community/NAFNet-SIDD-width32-LiteRT`
   (MIT, LiteRT GPU/NPU). It is outside the pinned ONNX Runtime + XNNPACK
   architecture, so using it would need an explicit architecture decision.

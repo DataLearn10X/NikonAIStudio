@@ -714,3 +714,48 @@ manifest-stripping recipe. Runner:
 **Revisit if:** On-device results show NAFNet misses the 12 MP ≤ 30 s budget
 (then evaluate lighter denoisers or an approved alternative) or the harness
 fails at runtime on the phone (fix before app integration).
+
+---
+
+## 2026-12-17 — R8 release check of ONNX Runtime in the staging harness
+
+**Context:** The app's release build uses R8 (`isMinifyEnabled = true`,
+`isShrinkResources = true`) with no keep rules in `proguard-rules.pro`. Before
+Phase 2 adds ORT, we need to know whether R8 keeps the ORT JNI classes and
+whether the stripped telemetry stays stripped in a minified build.
+
+**Test:** staging harness `release` type set to `isMinifyEnabled = true`,
+`proguard-android-optimize.txt` + a comment-only `proguard-rules.pro`
+(mirrors the app), signed with the default debug key only for staging
+installability. Built with `gradlew.bat -p NikonAIStudio-staging\bench-harness
+assembleRelease` → BUILD SUCCESSFUL in 19s.
+
+**Results:**
+- APK 90,256,098 B (86.07 MiB), SHA-256 `93a7f658…d0b752`, minSdk 34 /
+  targetSdk 37, `arm64-v8a`, v2-signed.
+- `aapt2 dump permissions`: zero permissions; manifest has no telemetry
+  provider. Asset compressed (58,957,563 → 53,721,979 B); native libs
+  uncompressed (36,307,784 + 122,192 B).
+- DEX 53,076 B; ORT JNI classes present (`OrtEnvironment`, `OrtSession`,
+  `$SessionOptions`, `$RunOptions`, `OnnxTensor`, `OnnxValue`, `NodeInfo`,
+  `OrtAllocator`, `OnnxRuntime`) — no app keep rules needed.
+- Residual: the AAR consumer `proguard.txt` force-keeps
+  `TelemetryInitializer`, `HttpClient*`, `HttpClientRequest*`, so inert
+  telemetry classes remain in the DEX even with the provider removed.
+
+**Options considered:**
+1. Add ORT keep rules to the app — rejected: not needed, R8 retains JNI classes.
+2. Try to strip the force-kept telemetry classes — rejected for now: they are
+   dead code (provider removed, nothing instantiates them) and fighting the
+   AAR's consumer rules adds risk for no offline benefit.
+
+**Decision:** Accept the inert telemetry classes in DEX; rely on (a) manifest
+`tools:node="remove"` for `INTERNET`, `ACCESS_NETWORK_STATE` and the
+`TelemetryInitializer` provider, (b) `ORT_DISABLE_TELEMETRY=1` set before ORT
+loads, (c) `OrtEnvironment.setTelemetry(false)`, (d) CI manifest/permission
+checks when Phase 2 starts. Recorded in `docs/DEPENDENCIES.md`,
+`docs/STATUS.md`, and staging docs.
+
+**Revisit if:** the built APK ever shows `INTERNET`/`ACCESS_NETWORK_STATE` or
+`onnxruntime_telemetry_initializer` in its manifest (CI must fail), or a
+future ORT version changes its consumer keep rules.

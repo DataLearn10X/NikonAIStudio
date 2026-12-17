@@ -4,7 +4,7 @@
 facts from image-quality/performance benchmarks. No image-quality benchmark has
 been run yet.
 
-**Last updated:** 2026-12-16
+**Last updated:** 2026-12-17
 
 ## 1. Phase 0 status
 
@@ -32,7 +32,7 @@ and verification facts only.
 | Signature check | `apksigner verify`: Verifies; APK Signature Scheme v2: true |
 | Permissions check | No `android.permission.INTERNET` (only auto-generated `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`) |
 | ABI check | `native-code: 'arm64-v8a'` only |
-| Resolved runtime artifacts | 65 artifacts, 28,611,956 bytes (27.29 MiB) raw AAR/JAR size before R8 |
+| Resolved runtime artifacts (Phase 0) | 65 artifacts, 28,611,956 bytes (27.29 MiB) raw AAR/JAR size before R8 |
 | Clean-cache resolution test | Empty `GRADLE_USER_HOME` + `gradlew --no-daemon help`: BUILD SUCCESSFUL in 2m 24s (766 MB Gradle home) |
 
 These are build-size facts, not device performance measurements. Build time
@@ -57,7 +57,7 @@ depends on machine, cache state, and network.
 Build durations above are CI wall-clock values for a Compose debug/release build
 and are not app runtime benchmarks.
 
-### Device smoke / offline test (Galaxy S25 Ultra)
+### Phase 0 device smoke / offline test (Galaxy S25 Ultra)
 
 | Check | Status | Evidence |
 |---|---|---|
@@ -69,10 +69,63 @@ and are not app runtime benchmarks.
 | Airplane mode: relaunch from Recents, no crash | **PENDING** | Requires real device proof |
 | No network permission in Release APK | **VERIFIED** on CI Release APK (local `aapt2` recheck + CI workflow check), signed preview, and debug build | `aapt2 dump permissions` |
 
-## 2. Quality benchmarks (later phases — not started)
+## 2. Phase 1 status (2026-12-17)
 
-No Nikon Z50 II images have been imported or processed. No 30-image test set has
-been collected. No quality numbers exist yet.
+Phase 1 is the working JPEG editor. These entries are local build facts; **no
+on-device performance or quality measurement exists yet**.
+
+### Local build facts (PC, 2026-12-17)
+
+| Item | Value |
+|---|---|
+| Command | `.\gradlew.bat clean testDebugUnitTest lintDebug assembleDebug assembleRelease --console=plain` |
+| Result | **BUILD SUCCESSFUL in 4m 10s** (108 actionable tasks: 78 executed, 28 from cache, 2 up-to-date) |
+| Android Lint (`lintDebug`) | **No issues found** |
+| JVM unit tests | **49 tests, 0 failures, 0 errors, 0 skipped** (6 classes: `EditHistoryTest` 9, `EditParameterTest` 8, `MiniJsonTest` 5, `HistoryCodecTest` 5, `JpegSamplingTest` 5, `ColorPipelineTest` 17) |
+| Debug APK | `app-debug.apk`: 35,503,702 bytes (33.86 MiB), versionCode 1, versionName `0.2.0-dev` |
+| Debug APK SHA-256 | `31b363b0afbddec713471007055ec1f909f97b26905a562653cbae5a64226c52` |
+| Unsigned release sanity build | `app-release-unsigned.apk`: 2,525,175 bytes (2.41 MiB); R8 + resource shrinking passed with Room 2.8.5, Navigation Compose 2.10.2, ExifInterface 1.4.2 |
+| Unsigned release SHA-256 | `0fd2cb9a94470e980045b970fb3ec258516a8c693a14fc6d57663d2689325260` |
+| Release manifest check (local unsigned) | `versionName='0.2.0-dev'`, `targetSdkVersion:'37'`, `native-code: 'arm64-v8a'` |
+| Permissions check (local unsigned) | No `android.permission.INTERNET`; only `com.shubh.nikonaistudio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` |
+| Resolved runtime artifacts (Phase 1) | 75 runtime artifacts, 30,220,531 bytes (28.82 MiB) raw AAR/JAR size before R8; +2 debug-only (256,970 bytes) |
+| Lint error fixed during Phase 1 | `NewApi` `RuntimeShader#setWorkingColorSpace` (API 37) guarded with `SDK_INT >= 37`; API 34–36 window kept in `COLOR_MODE_DEFAULT` sRGB |
+| Build log | `NikonAIStudio-staging\logs\phase1-full-build-2.log` |
+
+### Phase 1 device checks (Galaxy S25 Ultra) — pending
+
+Procedure: [`docs/PHASE-1-TESTING.md`](PHASE-1-TESTING.md) (16 steps) with the
+signed `v0.2.0` Release APK and Airplane mode on.
+
+| Check | Budget / target | Status | Evidence |
+|---|---|---|---|
+| Real Nikon Z50 II JPEG imports via Photo Picker | — | **PENDING** | Requires real device |
+| Portrait-orientation JPEG is upright (EXIF orientation) | — | **PENDING** | Requires real device |
+| 11 sliders respond in preview | preview response < 100 ms | **PENDING** | Requires real device |
+| AGSL preview shader compiles on S25 Ultra GPU | no `SHADER` fallback notice | **PENDING** | Requires real device / `studio.log` |
+| Before/after toggle + hold-to-compare | — | **PENDING** | Requires screenshot |
+| Undo / redo / reset; history survives reopen + force-close | — | **PENDING** | Requires real device |
+| JPEG quality 95 export succeeds | — | **PENDING** | Requires screenshot of success dialog |
+| **20.9 MP JPEG 95 export time** | **≤ 15.0 s** | **PENDING** | Success dialog shows measured time |
+| Original untouched (SHA-256 verified, Gallery original unchanged) | — | **PENDING** | Requires real device |
+| Exported metadata: orientation 1, capture tags, `Software = Nikon AI Studio` | — | **PENDING** | Requires Gallery details screenshot |
+| Export lands in `Pictures/NikonAIStudio` via MediaStore | — | **PENDING** | Requires real device |
+| On-device JPEG encoder check (quality 90/95/100 + sampling) | informational | **PENDING** | Diagnostics screenshot |
+| Airplane mode: no network prompt, no crash | — | **PENDING** | Requires real device |
+| Release APK v0.2.0 verification (SHA-256, signature, version, SDK, ABI, permissions) | — | **PENDING** | CI Release workflow + local recheck |
+
+### Phase 1 limitations recorded (not benchmark results)
+
+- Preview works on a ≤2048 px proxy; export re-decodes the original.
+- Export cap `EXPORT_MAX_PIXELS = 24_000_000`: a 20.9 MP Z50 II JPEG exports at
+  full resolution; larger inputs are scaled down.
+- No foreground service yet; export must run with the app in the foreground.
+- JPEG-only import in Phase 1.
+
+## 3. Quality benchmarks (later phases — not started)
+
+No Nikon Z50 II images have been imported or processed yet. No 30-image test
+set has been collected. No quality numbers exist yet.
 
 ### Planned test set (Phase 2–5)
 
@@ -95,7 +148,7 @@ been collected. No quality numbers exist yet.
 | Processing time | Per-image wall clock on S25 Ultra | Not started |
 | Battery drop | Battery % before/after batch | Not started |
 | Thermal throttling | Battery temperature before/after | Not started |
-| Phase 1 export benchmark | 20 MP JPEG 95 export ≤ 15 s | Not started |
+| Phase 1 export benchmark | 20 MP JPEG 95 export ≤ 15 s | Pending device |
 | Phase 2 denoise benchmark | 12 MP ≤ 30 s, no OOM, cancellable | Not started |
 
 ### Samsung comparison protocol (when images exist)
@@ -113,7 +166,9 @@ been collected. No quality numbers exist yet.
 |---|---|---|---|---|---|---|
 | — | — | — | — | — | — | No measurements yet |
 
-## 3. Phase 0 acceptance summary
+## 4. Acceptance summaries
+
+### Phase 0
 
 - Local compile, lint, R8 shrinking, signing, permissions, and ABI checks pass.
 - GitHub Actions Build and Release workflows pass; signed Release APK
@@ -122,3 +177,10 @@ been collected. No quality numbers exist yet.
 - Real-device install, dark UI screenshot, airplane-mode relaunch, and no-crash
   proof are still **pending**.
 - Keystore offline backup confirmation is still **pending**.
+
+### Phase 1
+
+- Local compile, 49 JVM unit tests, Android Lint (no issues), R8 shrinking,
+  permissions, and ABI checks pass.
+- Signed `v0.2.0` CI release and **all on-device Phase 1 checks** are still
+  **pending**; Phase 1 is not marked complete until they are evidenced.

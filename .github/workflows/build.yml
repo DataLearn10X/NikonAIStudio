@@ -46,11 +46,11 @@ jobs:
           # proprietary 'enhanced' provider.
           cache-provider: basic
 
-      - name: Lint and build debug APK
+      - name: Test, lint and build debug APK
         run: |
-          ./gradlew --no-daemon lintDebug assembleDebug \
+          ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug \
             -PappVersionCode="${GITHUB_RUN_NUMBER}" \
-            -PappVersionName="0.1.0-dev.${GITHUB_RUN_NUMBER}"
+            -PappVersionName="0.2.0-dev.${GITHUB_RUN_NUMBER}"
 
       - name: Verify offline manifest and arm64-v8a ABI
         run: |

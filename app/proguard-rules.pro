@@ -1,4 +1,5 @@
 # Project-specific R8 / ProGuard rules.
-# Phase 0 has no reflection-based code. Compose and AndroidX ship their own
-# consumer rules, so no extra keep rules are required yet.
+# Phase 1 uses Room (KSP-generated code), Navigation Compose, ExifInterface and
+# JSON stored in a TEXT column. All of them ship consumer R8 rules, and no app
+# model relies on reflection, so no extra keep rules are required yet.
 # Add rules here only when a future dependency or serialization model needs them.

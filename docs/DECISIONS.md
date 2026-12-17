@@ -369,3 +369,204 @@ rerun the failed job first. If it becomes persistent, capture `--info` logs and
 add a fallback plugin repository / explicit resolution strategy.
 
 **Revisit if:** The same resolution error repeats on reruns.
+
+---
+
+## 2026-12-17 — Phase 1 dependencies: Room, Navigation, ExifInterface, KSP, JUnit
+
+**Context:** Phase 1 needs a persistent edit history, navigation between Home /
+Editor / Diagnostics, EXIF metadata preservation, and JVM unit tests for the
+pure-Kotlin logic.
+
+**Options considered:**
+1. Hand-rolled raw SQLite + manual `Bundle` navigation.
+2. Jetpack Room 2.8.5 (via KSP 2.3.15), Navigation Compose 2.10.2,
+   `androidx.exifinterface:exifinterface:1.4.2`, `lifecycle-viewmodel-compose`
+   2.11.1, and JUnit 4.13.2.
+
+**Decision:** Option 2, added to `gradle/libs.versions.toml`:
+`ksp = 2.3.15`, `navigation-compose = 2.10.2`, `exifinterface = 1.4.2`,
+`room = 2.8.5` (runtime, ktx, compiler via KSP), `lifecycle-viewmodel-compose`
+(shared `lifecycle = 2.11.1`), `junit = 4.13.2` (`testImplementation` only).
+No serialization library was added: history JSON uses a small dependency-free
+`MiniJson` codec so JVM unit tests run without Android or extra artifacts.
+
+**Reason:** These are the standard AndroidX libraries for the job, all
+Apache-2.0 (JUnit is EPL-1.0), all with declared minSdk below our 34. Room's
+KSP processor keeps schema code generation compile-time and R8-friendly.
+
+**Trade-offs:** More resolved artifacts and a larger release APK than Phase 0.
+Every new dependency is listed with license, size, minSdk and publication date
+in `docs/DEPENDENCIES.md`.
+
+**Revisit if:** A future Room version requires a different KSP line, or the
+APK size budget (150 MB) gets tight.
+
+---
+
+## 2026-12-17 — Preview: AGSL RuntimeShader with a CPU mirror
+
+**Context:** The editor needs real-time slider preview on a ≤2048 px proxy
+without native C++ code, and the export path must produce matching edits on
+the full-resolution image.
+
+**Options considered:**
+1. Re-run the CPU pipeline on every slider change.
+2. AGSL `RuntimeShader` drawing a `BitmapShader` for the preview, plus a
+   matching Kotlin CPU pipeline (`ColorPipeline`) for export.
+
+**Decision:** Option 2.
+- Operation order is fixed: white balance → exposure → highlights/shadows →
+  contrast → colour (saturation/vibrance) → detail (texture/clarity/
+  sharpening). Tone/exposure math runs in linear light and is encoded back to
+  sRGB; the 8-bit sRGB bitmap stays the working space.
+- AGSL's working colour space is the destination's. `MainActivity` sets
+  `window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT` (sRGB) for Android
+  14–16, and API 37+ additionally forces `RuntimeShader.setWorkingColorSpace`
+  to sRGB behind a `Build.VERSION.SDK_INT >= 37` guard (lint `NewApi` passes,
+  minSdk stays 34).
+- If the shader fails to compile on a device, the preview falls back to the
+  plain proxy bitmap with a visible notice and a `SHADER` log entry; export
+  still applies all edits on the CPU.
+- The shader has not yet been compile-tested on a real device; that is part of
+  Phase 1 phone evidence.
+
+**Reason:** GPU preview gives smooth dragging; a pure-Kotlin CPU pipeline is
+deterministic, easy to unit-test on the JVM, and avoids adding RenderScript,
+OpenCV, or native code.
+
+**Trade-offs:** Two implementations of the same maths (`PreviewShader.kt` and
+`ColorPipeline.kt`) must be kept in sync by hand. GPU preview and CPU export
+may differ by rounding/float precision.
+
+**Revisit if:** The shader fails on the S25 Ultra GPU, or preview/export drift
+becomes visible.
+
+---
+
+## 2026-12-17 — Editor state, history and 11 sliders
+
+**Context:** The master prompt Phase 1 DoD says "10 sliders", while its
+parameter list names 11. Undo/redo, reset, and persistence are required, and
+leaving the editor must not lose the last history write.
+
+**Options considered:**
+1. Keep history only in memory.
+2. Persist a JSON operation stack per imported photo in Room, one entry per
+   slider gesture, capped at 100 states.
+
+**Decision:** Option 2.
+- `EditParameter` defines 11 sliders in 3 groups: Light (Exposure, Contrast,
+  Highlights, Shadows), Colour (Temperature, Tint, Saturation, Vibrance),
+  Detail (Texture, Clarity, Sharpening). This satisfies the fuller parameter
+  list in the master prompt.
+- One slider gesture = one undo/redo history commit; `Reset` returns to neutral.
+- History saves go through a conflated `Channel` drained on a dedicated
+  `saveScope` (not `viewModelScope`) so closing the editor still flushes the
+  last write; the scope is cancelled after the channel loop exits.
+- Material3 1.5.0 deprecates the value-based `Slider(value = …)` overload; it
+  is kept with `@Suppress("DEPRECATION")` so the slider automatically follows
+  undo/redo/reset state without a manual `SliderState` sync loop.
+
+**Reason:** A JSON operation stack is auditable, schema-light, unit-testable
+and matches the master prompt architecture. Using the full 11-parameter list
+avoids dropping a named control to hit the number "10".
+
+**Trade-offs:** 11 sliders instead of 10; a deprecated Slider overload is used
+until the `SliderState` migration is worthwhile.
+
+**Revisit if:** Material3 removes the value-based Slider overload, or a future
+history schema migration is needed.
+
+---
+
+## 2026-12-17 — Decode, export and metadata policy (Phase 1)
+
+**Context:** Phase 1 must import real Nikon JPEGs with correct orientation,
+never modify the original, export JPEG 95 (plus 90/100), preserve capture
+metadata, and stay inside memory budgets without a foreground service yet.
+
+**Options considered:**
+1. `BitmapFactory` + manual EXIF rotation; `MediaStore` direct write without a
+   pending flag.
+2. `ImageDecoder` (EXIF orientation auto-applied, ICC-aware) + software
+   allocator + sRGB target; `MediaStore` insert with `IS_PENDING = 1`.
+
+**Decision:** Option 2.
+- `PhotoDecoder` uses `ImageDecoder` with the software allocator and sRGB
+  target colour space; the preview proxy is capped at 2048 px on the long edge.
+- `JpegExporter` re-decodes the original, applies `ColorPipeline`, writes to
+  `Pictures/NikonAIStudio` with `IS_PENDING`, clears the pending flag only
+  after a successful write, and deletes the pending row on cancel/failure/hash
+  mismatch.
+- Export filename is `<sanitized original base>_NikonAIStudio_q<quality>_<yyyyMMdd_HHmmss>.jpg`.
+- Export is capped at `EXPORT_MAX_PIXELS = 24_000_000` (the master prompt's
+  24 MP default); a Z50 II 20.9 MP JPEG exports at full resolution without
+  scaling. The 50 MP hard cap is deferred to a later phase.
+- Original integrity is verified by comparing the original's SHA-256 before
+  and after export; the success dialog reports the verification.
+- EXIF orientation is normalized to 1, curated capture tags are copied through
+  a temporary JPEG via `ExifInterface`, and `Software` is set to
+  `Nikon AI Studio`. `TAG_PHOTOGRAPHIC_SENSITIVITY` is read for ISO (the
+  deprecated `TAG_ISO_SPEED_RATINGS` is not used).
+- Export progress is cancellable; OOM/storage errors are caught and shown with
+  clear messages and log entries.
+
+**Reason:** `ImageDecoder` handles EXIF orientation and ICC profiles correctly
+without a manual rotation matrix, and `IS_PENDING` prevents half-written files
+from appearing in Gallery.
+
+**Trade-offs:** No foreground service yet, so the user should keep the app open
+during export. Phase 1 supports JPEG imports only (HEIC/RAW/PNG are rejected
+with a clear message). 24 MP cap is lower than the 50 MP hard cap.
+
+**Revisit if:** Phase 4 adds advanced export controls/50 MP support, or exports
+need to survive backgrounding.
+
+---
+
+## 2026-12-17 — In-app Diagnostics instead of adb-only checks
+
+**Context:** There is no adb/desktop phone workflow, and Phase 1 needs device
+evidence (encoder subsampling, logs, memory/thermal info, export timing).
+
+**Options considered:**
+1. Rely on `adb logcat` / desktop tooling only.
+2. Add an in-app Diagnostics screen with a shareable log, device/memory/thermal
+   summary, and a JPEG encoder check.
+
+**Decision:** Option 2. Diagnostics shows device/Android build, memory and
+thermal info, lets the user run a JPEG encoder check at quality 90/95/100 with
+a SOF sampling-factor parser (`4:2:0`, `4:4:4`, …), and shares the last 20,000
+characters of the log as text plus the log file via `FileProvider` (wrapped in
+try/catch with a Toast fallback).
+
+**Reason:** The phone is the only test device; in-app diagnostics produce the
+evidence needed for `docs/BENCHMARKS.md` without adb.
+
+**Trade-offs:** Diagnostics UI and `FileProvider` add a bit of code and one
+non-exported provider; sharing depends on Android's share sheet.
+
+**Revisit if:** A desktop/adb workflow becomes available; diagnostics can stay
+as a support tool.
+
+---
+
+## 2026-12-17 — Phase 1 CI workflows
+
+**Context:** Phase 1 adds JVM unit tests and moves the dev version to `0.2.x`.
+
+**Decision:** `build.yml` runs
+`testDebugUnitTest lintDebug assembleDebug` with
+`-PappVersionName="0.2.0-dev.${GITHUB_RUN_NUMBER}"`; `release.yml` adds
+`testDebugUnitTest` before `assembleRelease`. Local default versionName
+fallback is `0.2.0-dev`. Lint keeps the three intentional Phase 0 disables
+(`AndroidGradlePluginVersion`, `ChromeOsAbiSupport`, `ObsoleteSdkInt`); the
+`NewApi` error for `RuntimeShader#setWorkingColorSpace` was fixed in code with
+an API 37 guard, not by disabling the check.
+
+**Reason:** Tests must gate both CI and releases; no lint rule was silenced
+for a real API-level problem.
+
+**Revisit if:** Unit tests need Android resources (would move to Robolectric or
+instrumented tests).

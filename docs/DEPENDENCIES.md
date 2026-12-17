@@ -1,23 +1,26 @@
-# Dependency inventory
+﻿# Dependency inventory
 
-**Audited:** 2026-12-16
-**Scope:** Phase 0 app runtime + debug tooling dependencies declared in
-`gradle/libs.versions.toml` and resolved by Gradle. AI/ONNX/Image libraries are
-intentionally not present in Phase 0.
+**Audited:** 2026-12-17 (Phase 1)
+**Scope:** app runtime + debug tooling + test dependencies declared in
+`gradle/libs.versions.toml` and resolved by Gradle for Phase 1. No AI/ONNX/ML
+libraries are present yet; Phase 2 adds ONNX Runtime only after its own
+license/size/minSdk/date audit. Staged models remain outside `app/` and are not
+dependencies.
 
 ## How this was measured
 
-- Resolved artifacts were read from Gradle's `releaseRuntimeClasspath` (65
-  artifacts) and `debugRuntimeClasspath` (4 additional debug-only artifacts).
-- **Size** is the downloaded AAR/JAR file size in bytes. Sizes were compared
-  with the remote `Content-Length` on Google Maven / Maven Central and matched.
+- Resolved artifacts were read from Gradle's `releaseRuntimeClasspath` (75
+  artifacts) and `debugRuntimeClasspath` (2 additional debug-only artifacts)
+  using `NikonAIStudio-staging\tools\list_resolved.gradle`.
+- **Size** is the downloaded AAR/JAR file size in bytes, compared with the
+  remote `Content-Length` on Google Maven / Maven Central (all matched).
 - **minSdk** was read from each AAR's `AndroidManifest.xml`. Pure JARs have no
   Android minSdk (`n/a (JAR)`).
 - **License** was read from each module's published POM. Every resolved
-  artifact in this audit is **Apache-2.0**.
+  runtime artifact in this audit is **Apache-2.0**.
 - **Published (UTC)** is the artifact's HTTP `Last-Modified` date on Google
-  Maven or Maven Central. It is the repository publication date, not necessarily
-  the library's release-announcement date.
+  Maven or Maven Central. It is the repository publication date, not
+  necessarily the library's release-announcement date.
 
 ## Direct dependencies (declared in `gradle/libs.versions.toml`)
 
@@ -25,20 +28,29 @@ intentionally not present in Phase 0.
 |---|---|---|---|---:|---:|---|
 | `androidx.core:core-ktx:1.20.0` | `androidx.core:core-ktx:1.20.0` (AAR) | Kotlin extensions for AndroidX Core | Apache-2.0 | 5,538 B (5.4 KiB) | 24 | 2026-12-16 |
 | `androidx.lifecycle:lifecycle-runtime-ktx:2.11.1` | `androidx.lifecycle:lifecycle-runtime-ktx-android:2.11.1` (AAR) | Lifecycle-aware coroutine scopes | Apache-2.0 | 5,166 B (5.0 KiB) | 23 | 2026-11-19 |
+| `androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1` | `androidx.lifecycle:lifecycle-viewmodel-compose-android:2.11.1` (AAR) | `viewModel()` in Compose screens | Apache-2.0 | 83,664 B (81.7 KiB) | 23 | 2026-11-19 |
 | `androidx.activity:activity-compose:1.13.0` | `androidx.activity:activity-compose:1.13.0` (AAR) | Compose `ComponentActivity` / `setContent` | Apache-2.0 | 144,321 B (140.9 KiB) | 23 | 2026-03-11 |
+| `androidx.navigation:navigation-compose:2.10.2` | `navigation-compose-android:2.10.2`, `navigation-runtime-android:2.10.2`, `navigation-common-android:2.10.2` (AARs) | Home / Editor / Diagnostics navigation | Apache-2.0 | 177,391 B + 177,942 B + 350,078 B (705.4 KiB) | 24 | 2026-09-23 |
+| `androidx.exifinterface:exifinterface:1.4.2` | `androidx.exifinterface:exifinterface:1.4.2` (AAR) | Read capture EXIF metadata from imports; write normalized EXIF on export | Apache-2.0 | 75,550 B (73.8 KiB) | 21 | 2025-12-03 |
+| `androidx.room:room-runtime:2.8.5` | `room-runtime-android:2.8.5`, `room-common-jvm:2.8.5` | Persistent edit sessions + JSON operation history | Apache-2.0 | 572,156 B + 62,722 B (619.5 KiB) | 23 / JAR | 2026-09-09 |
+| `androidx.room:room-ktx:2.8.5` | `androidx.room:room-ktx:2.8.5` (AAR) | Coroutine/Flow support for Room | Apache-2.0 | 6,061 B (5.9 KiB) | 23 | 2026-09-09 |
+| `androidx.room:room-compiler:2.8.5` (**ksp**) | `androidx.room:room-compiler:2.8.5` (JAR) | Room code generation at build time (not in APK) | Apache-2.0 | 1,670,310 B (1.59 MiB) | n/a (JAR) | 2026-09-09 |
 | `androidx.compose:compose-bom:2026.12.00` | `androidx.compose:compose-bom:2026.12.00` (BOM POM only) | Aligns Compose UI/Material versions | Apache-2.0 | 41,789 B (40.8 KiB) | n/a (BOM) | 2026-12-02 |
 | `androidx.compose.ui:ui` | `androidx.compose.ui:ui-android:1.13.1` (AAR) | Core Compose UI runtime | Apache-2.0 | 4,152,476 B (3.96 MiB) | 24 | 2026-12-02 |
 | `androidx.compose.ui:ui-graphics` | `androidx.compose.ui:ui-graphics-android:1.13.1` (AAR) | Compose graphics/color primitives | Apache-2.0 | 863,968 B (0.82 MiB) | 24 | 2026-12-02 |
 | `androidx.compose.ui:ui-tooling-preview` | `androidx.compose.ui:ui-tooling-preview-android:1.13.1` (AAR) | Preview annotations/runtime | Apache-2.0 | 23,936 B (23.4 KiB) | 24 | 2026-12-02 |
 | `androidx.compose.material3:material3` | `androidx.compose.material3:material3-android:1.5.0` (AAR) | Material 3 components and theming | Apache-2.0 | 4,771,450 B (4.55 MiB) | 24 | 2026-11-19 |
-| `androidx.compose.ui:ui-tooling` (**debugImplementation**) | `androidx.compose.ui:ui-tooling-android:1.13.1` + `ui-tooling-data-android:1.13.1` (AAR) | Compose preview/Layout Inspector tooling (**not in release APK**) | Apache-2.0 | 209,968 B + 47,002 B (251.0 KiB) | 24 | 2026-12-02 |
+| `androidx.compose.ui:ui-tooling` (**debugImplementation**) | `ui-tooling-android:1.13.1` + `ui-tooling-data-android:1.13.1` (AAR) | Compose preview/Layout Inspector tooling (**not in release APK**) | Apache-2.0 | 209,968 B + 47,002 B (251.0 KiB) | 24 | 2026-12-02 |
+| `junit:junit:4.13.2` (**testImplementation**) | `junit:junit:4.13.2` + `org.hamcrest:hamcrest-core:1.3` (JARs) | JVM unit tests only (**not in APK**) | JUnit: EPL-1.0; Hamcrest: BSD-3-Clause | 384,581 B + 45,024 B (419.5 KiB) | n/a (JAR) | 2021-02-13 / 2012-07-09 |
 
-## Build toolchain (not packaged in the APK)
+## Build toolchain / plugins (not packaged in the APK)
 
 | Tool | Version | License | Size / notes | Last release / verified | Source |
 |---|---|---|---|---|---|
 | Android Gradle Plugin (`com.android.tools.build:gradle`) | 9.5.3 | Apache-2.0 | POM 9,034 B; full plugin jars are downloaded by Gradle at build time only | POM published 2026-11-25 | Google Maven |
-| Kotlin Compose compiler Gradle plugin (`org.jetbrains.kotlin.plugin.compose`) | 2.5.0 | Apache-2.0 | POM 4,076 B; build-time only; aligns AGP built-in Kotlin from default 2.2.10 to 2.5.0 | POM published 2026-12-02 | Maven Central |
+| Kotlin Compose compiler Gradle plugin (`org.jetbrains.kotlin.plugin.compose`) | 2.5.0 | Apache-2.0 | POM 4,076 B; build-time only; aligns AGP built-in Kotlin to 2.5.0 | POM published 2026-12-02 | Maven Central |
+| KSP Gradle plugin (`com.google.devtools.ksp`) | 2.3.15 | Apache-2.0 | `symbol-processing-gradle-plugin` 177,095 B, `symbol-processing-aa-embeddable` 81,029,384 B, `symbol-processing-api` 129,124 B; build-time only, runs Room compiler | Verified 2026-12-17; plugin JAR published 2026-12-02 | Maven Central |
+| Room compiler (`androidx.room:room-compiler`) | 2.8.5 | Apache-2.0 | JAR 1,670,310 B; annotation processor run via KSP at build time only | Published 2026-09-09 | Google Maven |
 | Kotlin stdlib | 2.5.0 | Apache-2.0 | Runtime artifact: 1,906,666 B (1.82 MiB), JAR, listed below | Published 2026-12-02 | Maven Central |
 | Gradle | 9.6.0 | Apache-2.0 | Distribution zip 140,681,093 B (134.2 MiB); build-time only; wrapper SHA-256 pinned | GitHub release `v9.6.0` published 2026-06-19 | services.gradle.org |
 | Eclipse Temurin JDK | 17.0.21.1+2 | GPLv2 with Classpath Exception | Build-time only | Installed locally 2026-12-16 | Adoptium |
@@ -47,16 +59,21 @@ intentionally not present in Phase 0.
 
 ## Full resolved runtime + debug artifact table
 
-Totals: **65 runtime artifacts = 28,611,956 bytes (27.29 MiB)**; **4 debug-only
-artifacts = 335,807 bytes**. No runtime artifact is GPL/MPL/closed-source; all
-69 resolved artifacts are Apache-2.0.
-
+Totals: **75 runtime artifacts = 30,220,531 bytes (28.82 MiB)**; **2 debug-only
+artifacts = 256,970 bytes (251.0 KiB)**. All 77 resolved runtime/debug artifacts
+are Apache-2.0. Test-only JUnit 4.13.2 (EPL-1.0) and Hamcrest Core 1.3
+(BSD-3-Clause) are not on the runtime classpath and are not shipped in the APK.
+Changes since the Phase 0 audit (69 → 77 artifacts): added `exifinterface`,
+`room-runtime`/`room-ktx`/`room-common`, `room`/`sqlite` support artifacts,
+`navigation-compose`/`runtime`/`common`, `lifecycle-viewmodel-compose`;
+`navigationevent` moved from 1.1.0/1.1.1 to 1.1.2 for all builds;
+`annotation-experimental` moved from 1.4.1 to 1.5.0.
 | Scope | Resolved artifact (group:artifact:version) | File | Download size | minSdk | License | Published (UTC) | Repository |
 |---|---|---|---:|---:|---|---|---|
 | runtime | `androidx.activity:activity-compose:1.13.0` | `activity-compose-1.13.0.aar` | 144,321 B (140.9 KiB) | 23 | Apache-2.0 | 2026-03-11 | Google Maven |
 | runtime | `androidx.activity:activity-ktx:1.13.0` | `activity-ktx-1.13.0.aar` | 5,745 B (5.6 KiB) | 23 | Apache-2.0 | 2026-03-11 | Google Maven |
 | runtime | `androidx.activity:activity:1.13.0` | `activity-1.13.0.aar` | 222,940 B (217.7 KiB) | 23 | Apache-2.0 | 2026-03-11 | Google Maven |
-| runtime | `androidx.annotation:annotation-experimental:1.4.1` | `annotation-experimental-1.4.1.aar` | 39,841 B (38.9 KiB) | 19 | Apache-2.0 | 2024-04-03 | Google Maven |
+| runtime | `androidx.annotation:annotation-experimental:1.5.0` | `annotation-experimental-1.5.0.aar` | 45,139 B (44.1 KiB) | 21 | Apache-2.0 | 2025-05-07 | Google Maven |
 | runtime | `androidx.annotation:annotation-jvm:1.10.0` | `annotation-jvm-1.10.0.jar` | 62,171 B (60.7 KiB) | n/a (JAR) | Apache-2.0 | 2026-04-08 | Google Maven |
 | runtime | `androidx.arch.core:core-common:2.2.0` | `core-common-2.2.0.jar` | 11,657 B (11.4 KiB) | n/a (JAR) | Apache-2.0 | 2023-02-22 | Google Maven |
 | runtime | `androidx.arch.core:core-runtime:2.2.0` | `core-runtime-2.2.0.aar` | 7,577 B (7.4 KiB) | 14 | Apache-2.0 | 2023-02-22 | Google Maven |
@@ -87,6 +104,7 @@ artifacts = 335,807 bytes**. No runtime artifact is GPL/MPL/closed-source; all
 | runtime | `androidx.core:core:1.20.0` | `core-1.20.0.aar` | 1,666,457 B (1.59 MiB) | 24 | Apache-2.0 | 2026-12-16 | Google Maven |
 | runtime | `androidx.customview:customview-poolingcontainer:1.0.0` | `customview-poolingcontainer-1.0.0.aar` | 6,608 B (6.5 KiB) | 14 | Apache-2.0 | 2022-07-27 | Google Maven |
 | runtime | `androidx.emoji2:emoji2:1.7.0` | `emoji2-1.7.0.aar` | 160,251 B (156.5 KiB) | 24 | Apache-2.0 | 2026-09-23 | Google Maven |
+| runtime | `androidx.exifinterface:exifinterface:1.4.2` | `exifinterface-1.4.2.aar` | 75,550 B (73.8 KiB) | 21 | Apache-2.0 | 2025-12-03 | Google Maven |
 | runtime | `androidx.graphics:graphics-path:1.1.0` | `graphics-path-1.1.0.aar` | 49,094 B (47.9 KiB) | 23 | Apache-2.0 | 2026-05-06 | Google Maven |
 | runtime | `androidx.graphics:graphics-shapes-android:1.0.1` | `graphics-shapes-release.aar` | 88,037 B (86.0 KiB) | 21 | Apache-2.0 | 2024-09-04 | Google Maven |
 | runtime | `androidx.interpolator:interpolator:1.0.0` | `interpolator-1.0.0.aar` | 7,669 B (7.5 KiB) | 14 | Apache-2.0 | 2018-09-21 | Google Maven |
@@ -98,14 +116,23 @@ artifacts = 335,807 bytes**. No runtime artifact is GPL/MPL/closed-source; all
 | runtime | `androidx.lifecycle:lifecycle-runtime-compose-android:2.11.1` | `lifecycle-runtime-compose.aar` | 95,484 B (93.2 KiB) | 23 | Apache-2.0 | 2026-11-19 | Google Maven |
 | runtime | `androidx.lifecycle:lifecycle-runtime-ktx-android:2.11.1` | `lifecycle-runtime-ktx.aar` | 5,166 B (5.0 KiB) | 23 | Apache-2.0 | 2026-11-19 | Google Maven |
 | runtime | `androidx.lifecycle:lifecycle-viewmodel-android:2.11.1` | `lifecycle-viewmodel.aar` | 68,784 B (67.2 KiB) | 23 | Apache-2.0 | 2026-11-19 | Google Maven |
+| runtime | `androidx.lifecycle:lifecycle-viewmodel-compose-android:2.11.1` | `lifecycle-viewmodel-compose.aar` | 83,664 B (81.7 KiB) | 23 | Apache-2.0 | 2026-11-19 | Google Maven |
 | runtime | `androidx.lifecycle:lifecycle-viewmodel-ktx:2.11.1` | `lifecycle-viewmodel-ktx-2.11.1.aar` | 5,641 B (5.5 KiB) | 23 | Apache-2.0 | 2026-11-19 | Google Maven |
 | runtime | `androidx.lifecycle:lifecycle-viewmodel-savedstate-android:2.11.1` | `lifecycle-viewmodel-savedstate.aar` | 81,632 B (79.7 KiB) | 23 | Apache-2.0 | 2026-11-19 | Google Maven |
-| runtime | `androidx.navigationevent:navigationevent-android:1.1.0` | `navigationevent.aar` | 49,043 B (47.9 KiB) | 23 | Apache-2.0 | 2026-04-22 | Google Maven |
-| runtime | `androidx.navigationevent:navigationevent-compose-android:1.1.0` | `navigationevent-compose.aar` | 31,171 B (30.4 KiB) | 23 | Apache-2.0 | 2026-04-22 | Google Maven |
+| runtime | `androidx.navigation:navigation-common-android:2.10.2` | `navigation-common.aar` | 350,078 B (341.9 KiB) | 24 | Apache-2.0 | 2026-09-23 | Google Maven |
+| runtime | `androidx.navigation:navigation-compose-android:2.10.2` | `navigation-compose.aar` | 177,391 B (173.2 KiB) | 24 | Apache-2.0 | 2026-09-23 | Google Maven |
+| runtime | `androidx.navigation:navigation-runtime-android:2.10.2` | `navigation-runtime.aar` | 177,942 B (173.8 KiB) | 24 | Apache-2.0 | 2026-09-23 | Google Maven |
+| runtime | `androidx.navigationevent:navigationevent-android:1.1.2` | `navigationevent.aar` | 49,044 B (47.9 KiB) | 23 | Apache-2.0 | 2026-06-17 | Google Maven |
+| runtime | `androidx.navigationevent:navigationevent-compose-android:1.1.2` | `navigationevent-compose.aar` | 29,799 B (29.1 KiB) | 23 | Apache-2.0 | 2026-06-17 | Google Maven |
 | runtime | `androidx.profileinstaller:profileinstaller:1.4.0` | `profileinstaller-1.4.0.aar` | 53,890 B (52.6 KiB) | 21 | Apache-2.0 | 2024-09-18 | Google Maven |
+| runtime | `androidx.room:room-common-jvm:2.8.5` | `room-common-jvm-2.8.5.jar` | 62,722 B (61.3 KiB) | n/a (JAR) | Apache-2.0 | 2026-09-09 | Google Maven |
+| runtime | `androidx.room:room-ktx:2.8.5` | `room-ktx-2.8.5.aar` | 6,061 B (5.9 KiB) | 23 | Apache-2.0 | 2026-09-09 | Google Maven |
+| runtime | `androidx.room:room-runtime-android:2.8.5` | `room-runtime.aar` | 572,156 B (558.7 KiB) | 23 | Apache-2.0 | 2026-09-09 | Google Maven |
 | runtime | `androidx.savedstate:savedstate-android:1.5.0` | `savedstate.aar` | 261,402 B (255.3 KiB) | 23 | Apache-2.0 | 2026-05-19 | Google Maven |
 | runtime | `androidx.savedstate:savedstate-compose-android:1.5.0` | `savedstate-compose.aar` | 18,437 B (18.0 KiB) | 23 | Apache-2.0 | 2026-05-19 | Google Maven |
 | runtime | `androidx.savedstate:savedstate-ktx:1.5.0` | `savedstate-ktx-1.5.0.aar` | 5,593 B (5.5 KiB) | 23 | Apache-2.0 | 2026-05-19 | Google Maven |
+| runtime | `androidx.sqlite:sqlite-android:2.6.2` | `sqlite.aar` | 38,190 B (37.3 KiB) | 23 | Apache-2.0 | 2025-11-19 | Google Maven |
+| runtime | `androidx.sqlite:sqlite-framework-android:2.6.2` | `sqlite-framework.aar` | 60,894 B (59.5 KiB) | 23 | Apache-2.0 | 2025-11-19 | Google Maven |
 | runtime | `androidx.startup:startup-runtime:1.1.1` | `startup-runtime-1.1.1.aar` | 19,371 B (18.9 KiB) | 14 | Apache-2.0 | 2022-02-09 | Google Maven |
 | runtime | `androidx.tracing:tracing:1.2.0` | `tracing-1.2.0.aar` | 6,060 B (5.9 KiB) | 14 | Apache-2.0 | 2023-11-29 | Google Maven |
 | runtime | `androidx.versionedparcelable:versionedparcelable:1.1.1` | `versionedparcelable-1.1.1.aar` | 31,061 B (30.3 KiB) | 14 | Apache-2.0 | 2020-04-15 | Google Maven |
@@ -120,13 +147,11 @@ artifacts = 335,807 bytes**. No runtime artifact is GPL/MPL/closed-source; all
 | runtime | `org.jspecify:jspecify:1.0.0` | `jspecify-1.0.0.jar` | 3,819 B (3.7 KiB) | n/a (JAR) | Apache-2.0 | 2024-07-16 | Maven Central |
 | debug only | `androidx.compose.ui:ui-tooling-android:1.13.1` | `ui-tooling.aar` | 209,968 B (205.0 KiB) | 24 | Apache-2.0 | 2026-12-02 | Google Maven |
 | debug only | `androidx.compose.ui:ui-tooling-data-android:1.13.1` | `ui-tooling-data.aar` | 47,002 B (45.9 KiB) | 24 | Apache-2.0 | 2026-12-02 | Google Maven |
-| debug only | `androidx.navigationevent:navigationevent-android:1.1.1` | `navigationevent.aar` | 49,041 B (47.9 KiB) | 23 | Apache-2.0 | 2026-05-06 | Google Maven |
-| debug only | `androidx.navigationevent:navigationevent-compose-android:1.1.1` | `navigationevent-compose.aar` | 29,796 B (29.1 KiB) | 23 | Apache-2.0 | 2026-05-06 | Google Maven |
 
 ## Notes
 
-- **No model assets or AI runtime:** Phase 0 includes no ONNX Runtime, no
-  models, no OpenCV, no ExifInterface, no Room, and no WorkManager. Staged models
+- **No model assets or AI runtime:** Phase 1 still includes no ONNX Runtime,
+  no WorkManager, no OpenCV, no models, and no network code. Staged models
   remain outside `app/` and are not dependencies.
 - **Why `compileSdk` is 37.2 while `targetSdk` is 37:** Compose UI 1.13.1 AAR
   metadata requires `minCompileSdk=37` and recommends compiling against 37.1+;
@@ -136,9 +161,12 @@ artifacts = 335,807 bytes**. No runtime artifact is GPL/MPL/closed-source; all
   permission in the built APK is the auto-generated signature-level
   `com.shubh.nikonaistudio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` from
   AndroidX, not a network permission.
-- **Debug-only additions:** `ui-tooling-android`, `ui-tooling-data-android`, and
-  debug variants `navigationevent-android:1.1.1` /
-  `navigationevent-compose-android:1.1.1` appear only in debug builds and are
-  not shipped in release.
-- **Future phases:** adding ONNX Runtime or image libraries requires a new
-  license/size/minSdk/date audit before use.
+- **Debug-only additions:** `ui-tooling-android` and `ui-tooling-data-android`
+  appear only in debug builds and are not shipped in release. `ui-tooling`
+  is `debugImplementation`, `junit` is `testImplementation`; `ksp` and
+  `room-compiler` run only at build time.
+- **Manifest merger / FileProvider:** The app declares one non-exported
+  `androidx.core.content.FileProvider` (`${applicationId}.fileprovider`) for
+  sharing the diagnostics log; it needs no extra dependency beyond `core-ktx`.
+- **Future phases:** adding ONNX Runtime or a bundled model requires a new
+  license/size/minSdk/date audit and model card before use.

@@ -83,7 +83,7 @@ jobs:
           set -euo pipefail
           VERSION_NAME="${GITHUB_REF_NAME#v}"
           echo "Building version ${VERSION_NAME} (versionCode ${GITHUB_RUN_NUMBER})"
-          ./gradlew --no-daemon assembleRelease \
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease \
             -PappVersionCode="${GITHUB_RUN_NUMBER}" \
             -PappVersionName="${VERSION_NAME}"
 

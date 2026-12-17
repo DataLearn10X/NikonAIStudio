@@ -3,11 +3,12 @@ import org.gradle.api.GradleException
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 // Version is injected by GitHub Actions:
-//   - build.yml:   0.1.0-dev.<run_number>
-//   - release.yml: tag name without the leading "v" (for example v0.1.0 -> 0.1.0)
+//   - build.yml:   0.2.0-dev.<run_number>
+//   - release.yml: tag name without the leading "v" (for example v0.2.0 -> 0.2.0)
 val appVersionCode: Int = providers.gradleProperty("appVersionCode")
     .orNull
     ?.toIntOrNull()
@@ -15,7 +16,7 @@ val appVersionCode: Int = providers.gradleProperty("appVersionCode")
 val appVersionName: String = providers.gradleProperty("appVersionName")
     .orNull
     ?.takeIf { it.isNotBlank() }
-    ?: "0.1.0-dev"
+    ?: "0.2.0-dev"
 
 // Release signing is configured only when all four CI secrets are present.
 // Debug builds never need a keystore. Secret values are never logged.
@@ -123,7 +124,14 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.navigation.compose)
+    implementation(libs.androidx.exifinterface)
+
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -132,4 +140,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    testImplementation(libs.junit)
 }

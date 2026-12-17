@@ -4,18 +4,24 @@ Offline Android app for enhancing full-resolution Nikon Z50 II JPEGs with
 natural colour, AI denoising, and upscaling. Samsung Galaxy S25 Ultra is the
 primary target (`arm64-v8a` only).
 
-**Phase 0 status:** project scaffold, local builds, CI Build, and the signed
-GitHub Release APK are done and verified. Device install / dark UI /
-airplane-mode proof on the Galaxy S25 Ultra and offline keystore backup
-confirmation are still pending. See [`docs/STATUS.md`](docs/STATUS.md).
+**Phase 1 status (current):** working JPEG editor — Photo Picker import,
+EXIF-orientation-correct decode, 11 sliders with AGSL preview, before/after
+compare, persistent undo/redo history, JPEG 90/95/100 export to
+`Pictures/NikonAIStudio` with metadata preservation, and in-app Diagnostics.
+Local build, 49 JVM unit tests, and Android Lint pass. **Pending:** signed
+`v0.2.0` CI release and all real-device evidence on the Galaxy S25 Ultra
+(see [`docs/PHASE-1-TESTING.md`](docs/PHASE-1-TESTING.md)). See
+[`docs/STATUS.md`](docs/STATUS.md).
 
 - Repository: <https://github.com/DataLearn10X/NikonAIStudio>
-- First signed release: <https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.1.0>
-  (`NikonAIStudio-v0.1.0.apk` + `.sha256`)
+- Phase 0 signed release: <https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.1.0>
+- Phase 1 signed release: <https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.2.0>
+  (`NikonAIStudio-v0.2.0.apk` + `.sha256`)
 
-**Phase scope:** Phase 0 only — no AI models, ONNX Runtime, photo picker, or
-editor are included yet. Nothing from `NikonAIStudio-staging` is copied into
-`app/`.
+**Phase scope:** Phase 1 only — no AI models, ONNX Runtime, or network code
+are included yet. Phase 2 (AI engine) is gated on Phase 1 phone evidence and a
+licensed, mobile-viable denoiser model. Nothing from `NikonAIStudio-staging` is
+copied into `app/`.
 
 > Not affiliated with Nikon. "Nikon" is a trademark of its owner.
 
@@ -28,7 +34,10 @@ editor are included yet. Nothing from `NikonAIStudio-staging` is copied into
 | Gradle | 9.6.0 (wrapper SHA-256 pinned) |
 | Kotlin | 2.5.0 via AGP built-in Kotlin, aligned by Compose compiler plugin 2.5.0 |
 | Compose BOM | 2026.12.00 (Compose UI 1.13.1, Material3 1.5.0) |
-| core-ktx / lifecycle-runtime-ktx / activity-compose | 1.20.0 / 2.11.1 / 1.13.0 |
+| core-ktx / lifecycle-runtime-ktx / lifecycle-viewmodel-compose / activity-compose | 1.20.0 / 2.11.1 / 2.11.1 / 1.13.0 |
+| navigation-compose / exifinterface | 2.10.2 / 1.4.2 |
+| Room (runtime, ktx, compiler via KSP) / KSP | 2.8.5 / 2.3.15 |
+| JUnit (test only) | 4.13.2 |
 | compileSdk | 37 (minor API level 2 → `platforms;android-37.2`) |
 | targetSdk / minSdk | 37 / 34 |
 | Build Tools | 37.0.0 |
@@ -44,23 +53,30 @@ runtime/debug dependency is audited in
 ```text
 NikonAIStudio/
 ├── .github/workflows/
-│   ├── build.yml          # push/PR: lint + debug APK + offline/ABI checks
-│   └── release.yml        # tag v*: signed Release APK + GitHub Release
+│   ├── build.yml          # push/PR: unit tests + lint + debug APK + offline/ABI checks
+│   └── release.yml        # tag v*: unit tests + signed Release APK + GitHub Release
 ├── app/
 │   ├── build.gradle.kts   # signing, versions, R8, lint config
 │   ├── proguard-rules.pro
-│   └── src/main/
-│       ├── AndroidManifest.xml          # no permissions, offline-only
-│       ├── java/com/shubh/nikonaistudio/
-│       │   ├── MainActivity.kt
-│       │   └── ui/
-│       │       ├── home/HomeScreen.kt
-│       │       └── theme/Color.kt, Theme.kt, Type.kt
-│       └── res/            # strings, colors, splash theme, adaptive icon, backup rules
+│   └── src/
+│       ├── main/
+│       │   ├── AndroidManifest.xml      # no network permissions, offline-only
+│       │   ├── java/com/shubh/nikonaistudio/
+│       │   │   ├── NikonAIStudioApp.kt  # Application + manual AppContainer
+│       │   │   ├── MainActivity.kt
+│       │   │   ├── domain/              # EditSettings, EditParameter, EditHistory, PhotoSession, ExportQuality
+│       │   │   ├── data/                # Room DB/DAO/entities, PhotoStorage, SessionRepository,
+│       │   │   │                        # HistoryCodec + MiniJson, DiagnosticsLogger, JpegEncoderCheck, DeviceDiagnostics
+│       │   │   ├── imaging/             # PhotoDecoder, ColorPipeline, PreviewShader, JpegExporter,
+│       │   │   │                        # ExifMetadataWriter, Srgb
+│       │   │   └── ui/                  # StudioApp (NavHost), home/, editor/, diagnostics/, components/, theme/
+│       │   └── res/                     # strings, colors, splash theme, adaptive icon, backup rules, file_paths.xml
+│       └── test/java/com/shubh/nikonaistudio/   # 49 JVM unit tests (6 classes)
 ├── docs/
 │   ├── STATUS.md
 │   ├── DECISIONS.md
 │   ├── BENCHMARKS.md
+│   ├── PHASE-1-TESTING.md
 │   ├── WORKFLOW-VERIFICATION.md
 │   ├── PHONE-SETUP.md
 │   └── DEPENDENCIES.md
@@ -89,10 +105,11 @@ $env:ANDROID_SDK_ROOT = $sdk
 $env:Path = "$jdk\bin;$env:Path"
 
 cd "C:\Users\SHUBHAM S\Documents\NikonAIStudio"
-.\gradlew.bat lintDebug assembleDebug --console=plain
+.\gradlew.bat testDebugUnitTest lintDebug assembleDebug --console=plain
 ```
 
-Debug APK output: `app\build\outputs\apk\debug\app-debug.apk`.
+Debug APK output: `app\build\outputs\apk\debug\app-debug.apk`. JVM unit tests:
+49 tests in 6 classes under `app\src\test\java\com\shubh\nikonaistudio\`.
 
 ### Signed release build (local)
 
@@ -104,7 +121,7 @@ $env:ANDROID_KEYSTORE_PATH = "C:\Users\SHUBHAM S\Documents\NikonAIStudio-signing
 $env:ANDROID_KEYSTORE_PASSWORD = "<from signing-secrets.txt>"
 $env:ANDROID_KEY_ALIAS = "nikonaistudio"
 $env:ANDROID_KEY_PASSWORD = "<from signing-secrets.txt>"
-.\gradlew.bat assembleRelease "-PappVersionCode=1" "-PappVersionName=0.1.0" --console=plain
+.\gradlew.bat assembleRelease "-PappVersionCode=2" "-PappVersionName=0.2.0" --console=plain
 ```
 
 Never commit the keystore, `keystore-base64.txt`, `signing-secrets.txt`, or
@@ -113,10 +130,13 @@ passwords. On CI, the keystore is supplied via GitHub Actions secrets.
 ## CI and release
 
 - **Build** (`build.yml`): runs on pushes, pull requests, and manual dispatch.
-  Runs `lintDebug assembleDebug`, checks the APK has no `INTERNET` permission and
-  ships `arm64-v8a` only, and uploads the debug APK plus lint report as artifacts.
+  Runs `testDebugUnitTest lintDebug assembleDebug` with
+  `-PappVersionName="0.2.0-dev.${GITHUB_RUN_NUMBER}"`, checks the APK has no
+  `INTERNET` permission and ships `arm64-v8a` only, and uploads the debug APK
+  plus lint report as artifacts.
 - **Release** (`release.yml`): triggered by pushing a tag matching `v*` (for
-  example `v0.1.0`). It validates the four signing secrets, builds with
+  example `v0.2.0`). Runs `testDebugUnitTest` and `assembleRelease`, validates
+  the four signing secrets, builds with
   `versionName` from the tag and `versionCode` from the workflow run number,
   verifies the APK with `apksigner` and `aapt2`, and publishes
   `NikonAIStudio-<tag>.apk` + `.sha256` to GitHub Releases.
@@ -125,7 +145,8 @@ passwords. On CI, the keystore is supplied via GitHub Actions secrets.
 
 ## Docs
 
-- [Phase 0 status](docs/STATUS.md)
+- [Project status (Phase 0 + Phase 1)](docs/STATUS.md)
+- [Phase 1 phone test guide (Galaxy S25 Ultra)](docs/PHASE-1-TESTING.md)
 - [Phone-only workflow verification](docs/WORKFLOW-VERIFICATION.md)
 - [Setup checklist for PC + S25 Ultra](docs/PHONE-SETUP.md)
 - [Decision log](docs/DECISIONS.md)
@@ -141,5 +162,6 @@ passwords. On CI, the keystore is supplied via GitHub Actions secrets.
   benchmark before entering `app/`.
 - Every new dependency must be documented with license, size, minSdk, and last
   release date.
-- Do not start Phase 1 until Phase 0 Definition of Done is evidenced and the
-  user confirms.
+- Phases are sequential: Phase 2 (AI engine) starts only after Phase 1 DoD
+  evidence on the Galaxy S25 Ultra and approval of a licensed, mobile-viable
+  denoiser model.

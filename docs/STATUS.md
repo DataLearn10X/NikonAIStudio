@@ -1,189 +1,156 @@
 # Nikon AI Studio — Status
 
-**Last updated:** 2026-12-16
-**Current milestone:** Phase 0 — Environment & first APK
-**Overall Phase 0 status:** **IN PROGRESS — local build, GitHub repository,
-CI Build, and signed GitHub Release APK are done and verified. Pending: install
-+ launch + dark UI + airplane-mode/no-crash proof on the Galaxy S25 Ultra, and
-offline keystore-backup confirmation.**
+**Last updated:** 2026-12-17
+**Current milestone:** Phase 1 — Working editor
+**Overall Phase 1 status:** **CODE COMPLETE — local build, 49 JVM unit tests,
+and Android Lint pass; signed release v0.2.0 CI pending. Pending: all
+real-device evidence on the Galaxy S25 Ultra (see
+[`docs/PHASE-1-TESTING.md`](PHASE-1-TESTING.md)).**
 
-Do not start Phase 1 until Phase 0 Definition of Done is evidenced and the user
-confirms.
+**Phase 0 status:** build, CI, and signed Release `v0.1.0` verified; **device
+install/launch/dark-UI/airplane-mode proof and offline keystore-backup
+confirmation are still pending** (unchanged — no phone was connected).
 
-## Phase 0 Definition of Done checklist
+Phase 2 (AI engine) has **not** started. It is gated on: (1) Phase 1 DoD
+evidence from the phone, and (2) a licensed, mobile-viable on-device denoiser
+model passing review (see "Phase 2 gate" below).
+
+## Phase 1 Definition of Done checklist
 
 | Requirement | Status | Evidence / what is missing |
 |---|---|---|
-| Phone-only workflow verified with official links/dates | **Done** | `docs/WORKFLOW-VERIFICATION.md` (verified 2026-12-16) |
-| Gradle configuration + version catalog | **Done** | `settings.gradle.kts`, `build.gradle.kts`, `app/build.gradle.kts`, `gradle/libs.versions.toml` |
-| Dark home screen / theme files | **Done locally** | `MainActivity.kt`, `ui/home/HomeScreen.kt`, `ui/theme/*`; visual proof on phone pending |
-| GitHub repository created | **Done** | Public repo: <https://github.com/DataLearn10X/NikonAIStudio> |
-| CI build (`build.yml`) green | **Done** | Build run [49868378752](https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49868378752) — green on attempt 2 |
-| Signed APK via GitHub Actions (`release.yml`) | **Done** | Release run [49869389791](https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49869389791) — green on attempt 2; Release [v0.1.0](https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.1.0) published |
-| APK installs on Galaxy S25 Ultra | **Pending** | Requires user action / proof on the phone |
-| Launches, dark UI appears, no crash | **Pending** | Requires user screenshot/proof on the phone |
-| Works offline (airplane mode) | **Pending** | Manifest and built APKs have no `INTERNET` permission (verified locally + in CI); real-device airplane-mode proof still required |
-| Keystore stored in GitHub secrets | **Done** | Four repository secrets present (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); Release workflow validated and used them without printing values |
-| Keystore backed up offline | **Pending** | Requires user to copy `release.keystore` + password record to two offline, private locations |
-| `docs/STATUS.md`, `docs/DECISIONS.md`, `docs/BENCHMARKS.md` created | **Done** | This file, `docs/DECISIONS.md`, `docs/BENCHMARKS.md` |
-| Original files untouched | **Done so far** | Phase 0 never opens user photos or writes to MediaStore; staging folders unchanged |
+| Real Nikon JPEG imports (Photo Picker, copy to app storage) | **Done in code; device proof pending** | `HomeViewModel` / `PhotoStorage` / `PhotoDecoder`; steps 2–3 in `docs/PHASE-1-TESTING.md` |
+| EXIF orientation correct | **Done in code; device proof pending** | `ImageDecoder` auto-applies EXIF orientation; software allocator + sRGB target; portrait JPEG test step 4 |
+| Sliders work | **Done in code; device proof pending** | 11 sliders in 3 groups (master prompt names 11 despite saying "10"): Light (Exposure, Contrast, Highlights, Shadows), Colour (Temperature, Tint, Saturation, Vibrance), Detail (Texture, Clarity, Sharpening); AGSL preview + CPU export mirror |
+| Before/after comparison | **Done in code; device proof pending** | Compare toggle + press-and-hold preview (step 6) |
+| Undo / redo / reset | **Done in code; device proof pending** | One gesture = one history commit, max 100 states, JSON operation stack in Room; JVM tests `EditHistoryTest`, `HistoryCodecTest`; step 7 |
+| JPEG 95 export succeeds | **Done in code; device proof pending** | MediaStore `Pictures/NikonAIStudio` with `IS_PENDING`, qualities 90/95/100, verified locally in unit tests and diagnostics encoder check; step 9 |
+| Original untouched | **Done in code; device proof pending** | Original copied to app-private storage and SHA-256 re-checked after export; partial export deleted on cancel/failure; step 11 |
+| 20 MP export ≤ 15 s | **Pending** | Measured on-device export time shown in success dialog; step 10 |
+| History persists across reopen/force-close | **Done in code; device proof pending** | Room + conflated `Channel` save on dedicated `saveScope`; step 8 |
+| Metadata: orientation normalized to 1, capture tags preserved, `Software = Nikon AI Studio` | **Done in code; device proof pending** | `ExifMetadataWriter`; step 12 |
+| Offline (no `INTERNET` permission) | **Verified in built APKs** | `aapt2 dump permissions` on local debug and unsigned release APKs: only auto-generated `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; airplane-mode run in step 13 |
 
-## GitHub CI and Release evidence (2026-12-16)
+## Local build evidence (2026-12-17)
 
-### Build workflow (`build.yml`)
-
-- Run: <https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49868378752>
-  (`main`, push, workflow run 49868378752)
-- Result: **success** on attempt 2; job `Debug APK + lint` passed in 2m33s on
-  `ubuntu-latest`.
-- Steps passed: JDK 17, Android SDK platform `platforms;android-37.2` and
-  `build-tools;37.0.0`, Gradle setup with `cache-provider: basic`,
-  `lintDebug assembleDebug`, offline manifest + `arm64-v8a` verification,
-  debug APK and lint report upload.
-- Attempt 1 failed with a transient plugin-resolution error (`Plugin [id:
-  'org.jetbrains.kotlin.plugin.compose', version: '2.5.0'] was not found`);
-  rerunning the failed job succeeded. A local clean-cache test
-  (`GRADLE_USER_HOME` empty, `gradlew --no-daemon help`) also passed
-  (`BUILD SUCCESSFUL in 2m 24s`), confirming the plugin resolves from a fresh
-  environment.
-
-### Release workflow (`release.yml`) and GitHub Release
-
-- Tag pushed: `v0.1.0` (annotated, points at commit `4107d05`).
-- Run: <https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49869389791>
-- Result: **success** on attempt 2; job `Signed release APK` passed in 2m37s.
-- Steps passed: validate four secrets (values hidden), decode keystore to
-  runner temp, build with `-PappVersionCode=1 -PappVersionName=0.1.0`,
-  `apksigner verify --verbose --print-certs`, permission/SDK/version/ABI checks,
-  SHA-256 file generation, GitHub Release publish.
-- Attempt 1 failed with the same transient plugin-resolution error; rerun
-  succeeded.
-- Release page: <https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.1.0>
-  (published 2026-12-16T18:19:07Z, not draft, not prerelease).
-- Assets:
-  - `NikonAIStudio-v0.1.0.apk` — 1,428,359 bytes (1.36 MiB)
-  - `NikonAIStudio-v0.1.0.apk.sha256` — contains
-    `a6c1ba03ff6ad1b6311f484f260c0f64eb33b2fafa5ccf98614dc51e06da409d  NikonAIStudio-v0.1.0.apk`
-
-### Downloaded Release APK re-verified locally
-
-- Downloaded from GitHub Release into
-  `C:\Users\SHUBHAM S\Documents\NikonAIStudio-staging\release-download\v0.1.0\`.
-- SHA-256 of downloaded file:
-  `a6c1ba03ff6ad1b6311f484f260c0f64eb33b2fafa5ccf98614dc51e06da409d`
-  — matches the `.sha256` asset and GitHub's asset digest.
-- `apksigner verify --verbose --print-certs`: **Verifies**; APK Signature
-  Scheme v2: **true**; signer DN `CN=Nikon AI Studio, O=Personal, C=IN`;
-  certificate SHA-256
-  `24cc27e1db720ff7a30132c038e160db90bb10352e9560aa000fad0263e1d7f3`
-  (same certificate as the local preview and the personal keystore).
-- `aapt2 dump badging`: package `com.shubh.nikonaistudio`, `versionCode=1`,
-  `versionName=0.1.0`, `minSdkVersion=34`, `targetSdkVersion=37`,
-  `compileSdkVersion=37`, `native-code: 'arm64-v8a'`.
-- `aapt2 dump permissions`: no `android.permission.INTERNET`; only
-  `com.shubh.nikonaistudio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`
-  (auto-generated AndroidX signature permission).
-
-## Completed and verified locally (2026-12-16)
-
-### Build and lint
-
-- Final `.\gradlew.bat clean lintDebug assembleDebug assembleRelease` →
-  **BUILD SUCCESSFUL** (32 s) with Android Lint: **No issues found.**
+- Command: `.\gradlew.bat clean testDebugUnitTest lintDebug assembleDebug assembleRelease --console=plain`
+- Result: **BUILD SUCCESSFUL in 4m 10s** (108 actionable tasks: 78 executed,
+  28 from cache, 2 up-to-date). Log:
+  `C:\Users\SHUBHAM S\Documents\NikonAIStudio-staging\logs\phase1-full-build-2.log`.
+- Android Lint (`lintDebug`): **No issues found.** The single lint error from
+  the first full build — `NewApi` for `RuntimeShader#setWorkingColorSpace`
+  (requires API 37, minSdk 34) — was fixed in code by guarding the call with
+  `Build.VERSION.SDK_INT >= 37`; on API 34–36 `MainActivity` keeps the window
+  in default sRGB colour mode (`ActivityInfo.COLOR_MODE_DEFAULT`) so the
+  shader maths runs in sRGB. No lint rule was disabled for it. Three earlier
+  warnings (`EmptySuperCall`, missing plurals, proxy badge wording) were also
+  fixed.
+- JVM unit tests: **49 tests, 0 failures, 0 errors, 0 skipped** in 6 classes:
+  `EditHistoryTest` (9), `EditParameterTest` (8), `MiniJsonTest` (5),
+  `HistoryCodecTest` (5), `JpegSamplingTest` (5), `ColorPipelineTest` (17).
 - Debug APK: `app/build/outputs/apk/debug/app-debug.apk` —
-  33,344,227 bytes (31.8 MiB), `versionName=0.1.0-dev`, `versionCode=1`.
-- Unsigned release sanity build:
-  `app/build/outputs/apk/release/app-release-unsigned.apk` — 1,420,179 bytes
-  (1.35 MiB); passed R8 shrinking and resource shrinking.
-- Gradle wrapper: Gradle 9.6.0 with pinned SHA-256
-  `bbaeb2fef8710818cf0e261201dab964c572f92b942812df0c3620d62a529a01`.
-- Tooling logs are kept outside the repo under
-  `C:\Users\SHUBHAM S\Documents\NikonAIStudio-staging\logs\`.
+  35,503,702 bytes (33.86 MiB), `versionName=0.2.0-dev`, `versionCode=1`,
+  SHA-256 `31b363b0afbddec713471007055ec1f909f97b26905a562653cbae5a64226c52`.
+- Unsigned release sanity build (no signing env vars on the local run):
+  `app/build/outputs/apk/release/app-release-unsigned.apk` — 2,525,175 bytes
+  (2.41 MiB), R8 shrinking and resource shrinking passed with Room,
+  Navigation Compose, and ExifInterface included; SHA-256
+  `0fd2cb9a94470e980045b970fb3ec258516a8c693a14fc6d57663d2689325260`.
+  `aapt2`: `targetSdkVersion:'37'`, `native-code: 'arm64-v8a'`, no `INTERNET`
+  permission. The first signed `v0.2.0` APK comes from the Release workflow.
+- `app/proguard-rules.pro` needed no extra keep rules; Room, Navigation
+  Compose, and ExifInterface ship their consumer rules and the app has no
+  reflection-based models.
 
-### Local signed preview (not the CI acceptance APK)
+## What Phase 1 adds
 
-- Keystore generated outside the repo:
-  `C:\Users\SHUBHAM S\Documents\NikonAIStudio-signing\release.keystore`
-  (PKCS12, RSA 4096, alias `nikonaistudio`, validity 10,000 days).
-- Local signed preview built with that keystore:
-  `C:\Users\SHUBHAM S\Documents\NikonAIStudio-signing\local-preview\NikonAIStudio-v0.1.0-local-preview.apk`
-  - 1,428,359 bytes (1.36 MiB)
-  - SHA-256 `bcb9118f60f47c9c3ac5e853336ec52937e953fdd82197c0c6eb0afc5c56b3e8`
-  - `apksigner verify`: **Verifies**; APK Signature Scheme v2: **true**
-  - Certificate DN: `CN=Nikon AI Studio, O=Personal, C=IN`; certificate SHA-256
-    `24cc27e1db720ff7a30132c038e160db90bb10352e9560aa000fad0263e1d7f3`
-  - Package `com.shubh.nikonaistudio`, `versionName=0.1.0`, `versionCode=1`
-  - `minSdkVersion=34`, `targetSdkVersion=37`, `compileSdkVersion=37`
-  - `native-code: 'arm64-v8a'`
-  - Permissions: no `INTERNET`; only auto-generated
-    `com.shubh.nikonaistudio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`
-- A temporary throwaway keystore was used earlier only to test local release
-  signing and was deleted. The final preview uses the personal keystore.
+- **Home:** Photo Picker (`PickVisualMedia`) import, recent sessions with
+  edited badge, delete with confirmation, Diagnostics link, import overlay.
+- **Editor:** aspect-fit preview, compare toggle + hold-to-compare, Light /
+  Colour / Detail tabs with 11 sliders, Undo / Redo / Reset, export sheet with
+  quality 90/95/100, export progress with cancel, success/failure dialogs,
+  loading/error overlays, message banner.
+- **Imaging:** `ImageDecoder` decode (EXIF orientation auto-applied, ICC-aware,
+  software allocator, sRGB target), 2048 px preview proxy, AGSL `RuntimeShader`
+  preview that mirrors the CPU pipeline (with visible fallback + `SHADER` log
+  entry if shader compilation fails), linear-light CPU `ColorPipeline` for
+  export, `JpegExporter` with MediaStore `IS_PENDING`, `ExifMetadataWriter`,
+  `PhotoDecoder`.
+- **Data:** Room database (sessions + JSON operation stack), `PhotoStorage`
+  (app-private original copies), `SessionRepository`, dependency-free
+  `MiniJson`/`HistoryCodec`, `DiagnosticsLogger`, `JpegEncoderCheck` (quality
+  90/95/100 + SOF sampling factor parser), `DeviceDiagnostics`.
+- **Diagnostics:** device/memory/thermal summary, on-device JPEG encoder
+  check, shareable log via `FileProvider` (+ text fallback).
+- **Wiring:** `NikonAIStudioApp` + `AppContainer` manual DI, Navigation
+  Compose routes `home`, `editor/{sessionId}`, `diagnostics`.
+- **Dependencies added:** Room 2.8.5, Navigation Compose 2.10.2,
+  ExifInterface 1.4.2, lifecycle-viewmodel-compose 2.11.1, KSP 2.3.15, JUnit
+  4.13.2 (test only). Full audit: `docs/DEPENDENCIES.md`.
+- **Workflows:** `build.yml` runs `testDebugUnitTest lintDebug assembleDebug`
+  with `-PappVersionName="0.2.0-dev.${GITHUB_RUN_NUMBER}"`; `release.yml` runs
+  `testDebugUnitTest assembleRelease`.
 
-### Workflows
+## Pending work — on the Galaxy S25 Ultra
 
-- `.github/workflows/build.yml`: push to any branch, pull request, manual
-  dispatch; `lintDebug assembleDebug`; verifies no `INTERNET` permission and
-  `arm64-v8a`; uploads debug APK and lint report artifacts.
-- `.github/workflows/release.yml`: tag `v*`; checks four signing secrets, decodes
-  keystore to `$RUNNER_TEMP/release.keystore`, builds signed release, verifies
-  signature/version/SDK/permissions/ABI with `apksigner` + `aapt2`, publishes
-  APK + `.sha256` via GitHub Release.
-- `actionlint` 1.7.12 passed with exit 0; YAML parses cleanly.
-- `gradle/actions/setup-gradle@v6.5.0` uses `cache-provider: basic` (MIT-licensed
-  actions/cache wrapper, free for public and private repos).
+Follow [`docs/PHASE-1-TESTING.md`](PHASE-1-TESTING.md) (16 steps) with the
+signed `v0.2.0` Release APK and Airplane mode on. Evidence needed:
 
-### Dependencies and offline checks
-
-- Full inventory (license, size, minSdk, publication date): `docs/DEPENDENCIES.md`.
-- 65 resolved runtime artifacts, 28,611,956 bytes (27.29 MiB) download size
-  before R8; 4 extra debug-only artifacts. All resolved artifacts are
-  Apache-2.0; declared artifact minSdk values are 14–24 or JAR (no Android
-  minSdk), all below our minSdk 34.
-- Local APK inspection via `aapt2`: no `android.permission.INTERNET`; only
-  `arm64-v8a` native code; package and SDK values match the spec.
-
-## Pending work (requires the Galaxy S25 Ultra and user confirmation)
-
-1. Install the Release APK from
-   <https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.1.0> on the
-   Galaxy S25 Ultra (steps in `docs/PHONE-SETUP.md`).
-2. Verify launch, dark charcoal + gold home UI, **OFFLINE** badge, version
-   footer; provide a screenshot.
-3. Enable Airplane mode, remove the app from Recents, reopen it; confirm no
-   crash and provide a second screenshot if possible.
-4. Confirm `release.keystore` + `signing-secrets.txt` are backed up offline in
-   at least two private locations.
-5. Once all evidence is in, update this file to mark Phase 0 complete, then
-   **stop** and wait for explicit Phase 1 confirmation.
+1. Import a real Z50 II JPEG, and a portrait-orientation JPEG (upright check).
+2. All 11 sliders respond in preview; compare toggle/hold works.
+3. Undo/redo/reset works; history survives leaving the editor and
+   force-closing the app.
+4. Export JPEG 95 succeeds, success dialog shows **export time ≤ 15.0 s** for
+   the 20.9 MP file, original verified unchanged, exported file appears in
+   `Pictures/NikonAIStudio` with metadata.
+5. Diagnostics encoder check (quality 90/95/100 with sampling), shared
+   `studio.log`, phone model + Android build.
+6. Still pending from Phase 0: install/launch/dark-UI/airplane-mode proof for
+   the app and confirmation that `release.keystore` + `signing-secrets.txt` are
+   backed up offline in two private locations.
 
 ## Known issues / notes
 
-- First attempts of both workflows hit a transient plugin-resolution failure
-  for `org.jetbrains.kotlin.plugin.compose:2.5.0`; rerunning the failed job
-  succeeded both times, and a clean-cache local build also resolved it. If a
-  future run hits the same message, rerun the failed job first.
-- GitHub Actions shows a non-blocking setup-gradle annotation that Gradle 9.6.0
-  is "out of date"; 9.6.0 is intentionally pinned because it is the verified
-  minimum/default for AGP 9.5.3 (documented in `docs/DECISIONS.md`).
-- No physical Galaxy S25 Ultra is connected to this PC; no install proof yet.
-- `compileSdk` uses Android 17 minor API level 2 (`compileSdk` 37 with
-  `minorApiLevel = 2`, SDK package `platforms;android-37.2`) because Compose BOM
-  2026.12.00 / Compose UI 1.13.1 requires compileSdk 37.1+. `targetSdk` remains
-  37. Both workflows install `platforms;android-37.2` and `build-tools;37.0.0`.
-- Adaptive launcher icons use `res/mipmap-anydpi-v26/` (plain
-  `mipmap-anydpi` was not merged by AGP 9.5.3 in local testing). `ObsoleteSdkInt`
-  lint is disabled with an explanatory comment; minSdk is 34.
-- Lint `AndroidGradlePluginVersion` is disabled: Gradle 9.6.0 is the verified
-  minimum/default for AGP 9.5.3.
-- Lint `ChromeOsAbiSupport` is disabled: S25 Ultra-only `arm64-v8a` is
-  intentional.
-- Phase 0 contains **no** AI models, ONNX Runtime, photo picker, editor, or
-  network code. Staging candidates remain outside `app/`:
-  - SCUNet candidate: license inconsistent between sources; not approved.
-  - smol NAFNet candidate: truncated weights / missing external data; unusable.
-- Nothing from `C:\Users\SHUBHAM S\Documents\NikonAIStudio-staging` is copied
-  into `app/`; only build toolchains/logs are reused from staging.
+- **AGSL preview shader has not been compile-tested on a real device.** On
+  Android 14–16 the shader's working colour space is the window destination
+  space; `window.colorMode = COLOR_MODE_DEFAULT` (sRGB) is set in
+  `MainActivity`. If anything still fails, the preview falls back to the plain
+  proxy bitmap with a visible note and a `SHADER` log entry; export still runs
+  the CPU pipeline.
+- **11 sliders, not 10:** the master prompt Phase 1 DoD says "10 sliders" but
+  its parameter list names 11; all 11 are implemented.
+- **Export cap is 24 MP** (`ColorPipeline.EXPORT_MAX_PIXELS = 24_000_000`):
+  a 20.9 MP Z50 II JPEG exports at full resolution; larger files are scaled
+  down and the dialog says so. The 50 MP hard cap is deferred (Phase 4
+  advanced export controls).
+- **No foreground service yet:** keep the app open while exporting; cancelled
+  or failed exports delete the pending MediaStore row. Cancellable foreground
+  work is planned with Phase 2 long-running AI jobs.
+- **JPEG-only import:** HEIC, RAW/NEF, and PNG are rejected with a clear
+  message.
+- **Deprecated `Slider(value = …)` overload** retained with
+  `@Suppress("DEPRECATION")` so undo/redo/reset update sliders automatically.
+- Local unsigned release build is expected when the four signing env vars are
+  absent; CI release signing is verified in `release.yml`.
+
+## Phase 2 gate (not started)
+
+Next phase is **Phase 2 — AI engine**: ONNX Runtime Mobile with XNNPACK,
+one denoise model with a model card and verified license, 512 px tiles with
+32 px overlap and feathered blending, measured quality delta, 12 MP ≤ 30 s, no
+OOM, cancellable. Before implementation:
+
+- Staging candidates are still **not approved**: SCUNet license is ambiguous;
+  smol NAFNet weights are missing `model.onnx_data` (371.93 MB) and are not
+  mobile-viable.
+- New evaluation lead found 2026-12-17 (not downloaded, not approved):
+  `tomfl/obscura-models` NAFNet-SIDD-width32 ONNX (MIT, upstream
+  `megvii-research/NAFNet`, FP32 117 MB / FP16 59 MB, opset 17, input
+  `input` → `output` float32 NCHW RGB 0–1, tile-friendly multiples of 16) and
+  `litert-community/NAFNet-SIDD-width32-LiteRT` (MIT, LiteRT GPU/CPU). Needs
+  staging review, on-device benchmark, and model card before any `app/` asset.
+- ONNX Runtime dependency itself must be audited (license, size, minSdk,
+  release date) and added to `docs/DEPENDENCIES.md` before use.
 
 ## Version pinning summary
 
@@ -193,21 +160,41 @@ confirms.
 | Gradle | 9.6.0 | Minimum + default for AGP 9.5; SHA-256 pinned |
 | Kotlin | 2.5.0 | Via AGP built-in Kotlin; aligned by Compose plugin 2.5.0 |
 | Compose compiler plugin | 2.5.0 | `org.jetbrains.kotlin.plugin.compose` |
+| KSP | 2.3.15 | Room compiler processing |
 | Compose BOM | 2026.12.00 | Compose UI 1.13.1, Material3 1.5.0 |
 | core-ktx | 1.20.0 | Google Maven |
-| lifecycle-runtime-ktx | 2.11.1 | Google Maven |
+| lifecycle-runtime-ktx / lifecycle-viewmodel-compose | 2.11.1 | Google Maven |
 | activity-compose | 1.13.0 | Google Maven |
+| navigation-compose | 2.10.2 | Google Maven |
+| exifinterface | 1.4.2 | Google Maven |
+| room (runtime/ktx/compiler) | 2.8.5 | Compiler via KSP |
+| junit | 4.13.2 | `testImplementation` only |
 | compileSdk | 37 (minor API 2, SDK `android-37.2`) | Driven by Compose UI 1.13.1 AAR metadata |
 | targetSdk | 37 | Latest stable API level |
 | minSdk | 34 | Android 14+ |
 | Build Tools | 37.0.0 | Local + CI |
 | JDK | Temurin 17.0.21.1+2 | AGP 9.5 requires JDK 17 |
 | ABI | `arm64-v8a` only | Verified in APK badging |
+| ONNX Runtime / Room / WorkManager / ExifInterface | ONNX & WorkManager not added; Room + ExifInterface added in Phase 1 | Phase 2 adds ONNX Runtime after license/size audit |
+
+## Phase 0 release (unchanged, verified 2026-12-16)
+
+- Release `v0.1.0`: <https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.1.0>
+  — `NikonAIStudio-v0.1.0.apk` (1,428,359 bytes, SHA-256
+  `a6c1ba03ff6ad1b6311f484f260c0f64eb33b2fafa5ccf98614dc51e06da409d`),
+  signed with the personal keystore certificate (SHA-256
+  `24cc27e1db720ff7a30132c038e160db90bb10352e9560aa000fad0263e1d7f3`).
+- Build run `49868378752` and Release run `49869389791`: both green on
+  attempt 2 (transient plugin resolution; rerun policy in `docs/DECISIONS.md`).
+- Transient CI plugin-resolution failures: rerun the failed job first; do not
+  change configuration without evidence.
 
 ## Next action
 
-Follow `docs/PHONE-SETUP.md` Steps 7–9: download
-`NikonAIStudio-v0.1.0.apk` from the GitHub Release on the Galaxy S25 Ultra,
-install it, complete the airplane-mode/no-crash proof, and back up the keystore
-offline. After that evidence arrives, Phase 0 can be marked complete. **Phase 1
-has not started.**
+1. Push Phase 1, confirm the Build workflow is green, tag and publish
+   `v0.2.0`, and re-verify the signed Release APK (SHA-256, signer cert,
+   version 0.2.0, minSdk 34 / targetSdk 37, arm64-v8a, no `INTERNET`).
+2. Run `docs/PHASE-1-TESTING.md` on the Galaxy S25 Ultra and send back the
+   screenshots + shared `studio.log`.
+3. Only after Phase 1 DoD evidence: stage and evaluate a licensed denoiser
+   model (see Phase 2 gate) before adding ONNX Runtime or any model to `app/`.

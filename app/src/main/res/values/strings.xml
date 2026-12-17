@@ -2,37 +2,94 @@
 <resources>
     <string name="app_name">Nikon AI Studio</string>
 
-    <!-- Home screen -->
+    <!-- Shared -->
     <string name="brand_overline">NIKON AI STUDIO</string>
     <string name="badge_offline">OFFLINE</string>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="retry">Retry</string>
+    <string name="delete">Delete</string>
+    <string name="diagnostics">Diagnostics</string>
+
+    <!-- Home -->
     <string name="home_headline">Natural colour.\nReal detail.</string>
     <string name="home_subtitle">A private, offline JPEG studio for your Nikon Z50 II. Your originals stay untouched.</string>
-
-    <!-- Preview card -->
-    <string name="preview_label">WORKSPACE PREVIEW</string>
-    <string name="preview_phase">PHASE 0</string>
-    <string name="preview_title">Your photo will appear here</string>
-    <string name="preview_body">Photo Picker, EXIF-safe preview and editing arrive in Phase 1.</string>
-    <string name="preview_camera">NIKON Z50 II · JPEG</string>
-    <string name="preview_resolution">20.9 MP</string>
-
-    <!-- Foundation card -->
-    <string name="foundation_label">FOUNDATION</string>
-    <string name="foundation_title">A calm studio shell, ready for real work</string>
-    <string name="foundation_body">Phase 0 proves the build pipeline with a dark Compose interface, an offline release manifest and signed updates delivered through GitHub Releases.</string>
-    <string name="foundation_item_device_title">Galaxy S25 Ultra first</string>
-    <string name="foundation_item_device_body">Android 14+ (minSdk 34) · API 37 target · arm64-v8a only</string>
-    <string name="foundation_item_offline_title">Offline by design</string>
-    <string name="foundation_item_offline_body">No INTERNET permission in the release build. No account. No cloud processing.</string>
-    <string name="foundation_item_originals_title">Originals protected</string>
-    <string name="foundation_item_originals_body">Edits are planned as non-destructive steps, with exports saved to a separate folder.</string>
-
-    <!-- Next milestone -->
-    <string name="next_label">NEXT MILESTONE</string>
-    <string name="next_title">Phase 1 · Working editor</string>
-    <string name="next_body">Import a real Nikon JPEG, respect EXIF orientation and ICC colour, edit on a preview proxy and export JPEG at quality 95.</string>
-
-    <!-- Footer -->
+    <string name="import_title">Import a Nikon JPEG</string>
+    <string name="import_body">Pick a photo with Android Photo Picker. We copy it into private app storage; the gallery original is never changed.</string>
+    <string name="import_button">Import Nikon JPEG</string>
+    <string name="import_limit">JPEG only · up to 150 MB per photo · no network needed</string>
+    <string name="recent_title">Recent photos</string>
+    <plurals name="recent_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="recent_empty_title">No photos yet</string>
+    <string name="recent_empty_body">Your first import will appear here. Edits are saved as a non-destructive history, so you can always undo back to the original.</string>
+    <string name="empty_chip_jpeg">JPEG</string>
+    <string name="empty_chip_exif">EXIF-safe</string>
+    <string name="empty_chip_offline">Offline</string>
+    <string name="session_meta">%1$d × %2$d · %3$s</string>
+    <string name="session_edited">EDITED</string>
+    <string name="delete_title">Delete this photo?</string>
+    <string name="delete_body">This removes the imported copy and its edit history from Nikon AI Studio. The photo in your gallery is not touched.</string>
+    <string name="delete_confirm">Delete</string>
+    <string name="importing_title">Importing photo…</string>
+    <string name="importing_body">Copying the original and reading EXIF metadata.</string>
     <string name="footer_version">Version %1$s · Personal offline build</string>
     <string name="footer_disclaimer">Not affiliated with Nikon. “Nikon” is a trademark of its owner.</string>
+
+    <!-- Editor -->
+    <string name="editor_title">Editor</string>
+    <string name="editor_meta">%1$d × %2$d · %3$s</string>
+    <string name="editor_loading">Preparing preview…</string>
+    <string name="editor_error_title">Could not open this photo</string>
+    <string name="undo">Undo</string>
+    <string name="redo">Redo</string>
+    <string name="compare">Compare</string>
+    <string name="before">BEFORE</string>
+    <string name="after">AFTER</string>
+    <string name="reset">Reset</string>
+    <string name="reset_group">Reset %1$s</string>
+    <string name="undo_step_hint">One gesture = one undo step</string>
+    <string name="preview_proxy_size">Proxy %1$d × %2$d</string>
+    <string name="hold_to_compare">Hold to compare</string>
+    <string name="shader_fallback">GPU preview unavailable. Sliders still export correctly.</string>
+
+    <!-- Export -->
+    <string name="export">Export</string>
+    <string name="export_title">Export JPEG</string>
+    <string name="export_subtitle">A full-resolution JPEG is rendered from the untouched original. The preview is only a proxy.</string>
+    <string name="export_quality_label">QUALITY</string>
+    <string name="export_quality_hint">95 is recommended for a natural result. 100 keeps the most detail and makes a larger file.</string>
+    <string name="export_destination">Saved to Pictures/NikonAIStudio. The gallery original is never modified.</string>
+    <string name="export_start">Export JPEG</string>
+    <string name="export_running">Exporting… %1$d%%</string>
+    <string name="export_running_body">Rendering at full resolution. Keep the app open until it finishes.</string>
+    <string name="export_cancel">Cancel export</string>
+    <string name="export_complete">Export complete</string>
+    <string name="export_result_meta">%1$d × %2$d · Q%3$d · %4$s</string>
+    <string name="export_result_time">Export time: %1$s</string>
+    <string name="export_scaled">Scaled down to the 24 MP Phase 1 safety limit.</string>
+    <string name="export_original_verified">Original verified unchanged with SHA-256.</string>
+    <string name="export_open">Open</string>
+    <string name="export_done">Done</string>
+    <string name="export_failed">Export failed</string>
+    <string name="export_no_viewer">No gallery app could open this JPEG.</string>
+
+    <!-- Diagnostics -->
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_subtitle">On-device facts for troubleshooting. No adb or computer needed.</string>
+    <string name="diagnostics_refresh">Refresh</string>
+    <string name="diagnostics_device_title">Device and memory</string>
+    <string name="diagnostics_encoder_title">JPEG encoder check</string>
+    <string name="diagnostics_encoder_body">Checks chroma subsampling and file size at quality 90, 95 and 100 with a fine-detail test image.</string>
+    <string name="diagnostics_run_check">Run check</string>
+    <string name="diagnostics_checking">Checking the encoder…</string>
+    <string name="diagnostics_not_run">Not run yet. Tap Run check to measure this phone.</string>
+    <string name="diagnostics_log_title">Shareable log</string>
+    <string name="diagnostics_share_log">Share log</string>
+    <string name="diagnostics_clear_log">Clear</string>
+    <string name="diagnostics_log_empty">The log is empty.</string>
+    <string name="diagnostics_privacy">Logs never include photo pixels, passwords or signing keys. Share them only with someone you trust.</string>
 </resources>

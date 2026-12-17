@@ -92,6 +92,19 @@ on-device performance or quality measurement exists yet**.
 | Lint error fixed during Phase 1 | `NewApi` `RuntimeShader#setWorkingColorSpace` (API 37) guarded with `SDK_INT >= 37`; API 34–36 window kept in `COLOR_MODE_DEFAULT` sRGB |
 | Build log | `NikonAIStudio-staging\logs\phase1-full-build-2.log` |
 
+### GitHub Actions build facts — Phase 1 (2026-12-17)
+
+| Item | Value |
+|---|---|
+| Build workflow run | [49976719310](https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49976719310) — success on attempt 1 in 3m51s (`f6c57fc`) |
+| Release workflow run | [49977270828](https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49977270828) — success on attempt 1 in 2m16s |
+| Release | [v0.2.0](https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.2.0), published 2026-12-17T04:40:42Z |
+| Release APK asset | `NikonAIStudio-v0.2.0.apk` — 2,537,455 bytes (2.42 MiB) |
+| Release APK SHA-256 | `ff08bd193fa0d85fdc83df23825aa93ae7a2aa535a3d904770cce6fd54d79bb3` (matches `.sha256` asset and GitHub digest) |
+| Release APK signature | `apksigner verify`: Verifies; v2 scheme true; DN `CN=Nikon AI Studio, O=Personal, C=IN`; cert SHA-256 `24cc27e1db720ff7a30132c038e160db90bb10352e9560aa000fad0263e1d7f3` (same cert as v0.1.0 / personal keystore); RSA 4096 |
+| Release APK manifest | package `com.shubh.nikonaistudio`, versionCode 2, versionName `0.2.0`, minSdk 34, targetSdk 37, compileSdk 37, `native-code: 'arm64-v8a'` |
+| Release APK permissions | No `android.permission.INTERNET`; only `com.shubh.nikonaistudio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` |
+
 ### Phase 1 device checks (Galaxy S25 Ultra) — pending
 
 Procedure: [`docs/PHASE-1-TESTING.md`](PHASE-1-TESTING.md) (16 steps) with the
@@ -112,7 +125,7 @@ signed `v0.2.0` Release APK and Airplane mode on.
 | Export lands in `Pictures/NikonAIStudio` via MediaStore | — | **PENDING** | Requires real device |
 | On-device JPEG encoder check (quality 90/95/100 + sampling) | informational | **PENDING** | Diagnostics screenshot |
 | Airplane mode: no network prompt, no crash | — | **PENDING** | Requires real device |
-| Release APK v0.2.0 verification (SHA-256, signature, version, SDK, ABI, permissions) | — | **PENDING** | CI Release workflow + local recheck |
+| Release APK v0.2.0 verification (SHA-256, signature, version, SDK, ABI, permissions) | — | **VERIFIED** | Release run 49977270828 + local recheck: SHA-256 matches `.sha256` asset and GitHub digest; v2 signature verifies with the personal-keystore cert; versionCode 2 / versionName 0.2.0; minSdk 34 / targetSdk 37; `arm64-v8a`; no `INTERNET` |
 
 ### Phase 1 limitations recorded (not benchmark results)
 
@@ -182,5 +195,10 @@ set has been collected. No quality numbers exist yet.
 
 - Local compile, 49 JVM unit tests, Android Lint (no issues), R8 shrinking,
   permissions, and ABI checks pass.
-- Signed `v0.2.0` CI release and **all on-device Phase 1 checks** are still
-  **pending**; Phase 1 is not marked complete until they are evidenced.
+- CI Build (run 49976719310) and CI Release (run 49977270828) both green on
+  attempt 1; signed Release APK `NikonAIStudio-v0.2.0.apk` is published and
+  verified locally (SHA-256, v2 signature with same signer certificate,
+  versionCode 2 / versionName `0.2.0`, minSdk 34 / targetSdk 37,
+  `arm64-v8a` only, no `INTERNET`).
+- **All on-device Phase 1 checks are still pending**; Phase 1 is not marked
+  complete until they are evidenced via `docs/PHASE-1-TESTING.md`.

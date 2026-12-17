@@ -2,10 +2,10 @@
 
 **Last updated:** 2026-12-17
 **Current milestone:** Phase 1 — Working editor
-**Overall Phase 1 status:** **CODE COMPLETE — local build, 49 JVM unit tests,
-and Android Lint pass; signed release v0.2.0 CI pending. Pending: all
-real-device evidence on the Galaxy S25 Ultra (see
-[`docs/PHASE-1-TESTING.md`](PHASE-1-TESTING.md)).**
+**Overall Phase 1 status:** **CODE COMPLETE + SIGNED RELEASE v0.2.0 PUBLISHED
+AND VERIFIED — local build, 49 JVM unit tests, Android Lint, CI Build, and CI
+Release all pass. Pending: all real-device evidence on the Galaxy S25 Ultra
+(see [`docs/PHASE-1-TESTING.md`](PHASE-1-TESTING.md)).**
 
 **Phase 0 status:** build, CI, and signed Release `v0.1.0` verified; **device
 install/launch/dark-UI/airplane-mode proof and offline keystore-backup
@@ -30,6 +30,57 @@ model passing review (see "Phase 2 gate" below).
 | History persists across reopen/force-close | **Done in code; device proof pending** | Room + conflated `Channel` save on dedicated `saveScope`; step 8 |
 | Metadata: orientation normalized to 1, capture tags preserved, `Software = Nikon AI Studio` | **Done in code; device proof pending** | `ExifMetadataWriter`; step 12 |
 | Offline (no `INTERNET` permission) | **Verified in built APKs** | `aapt2 dump permissions` on local debug and unsigned release APKs: only auto-generated `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`; airplane-mode run in step 13 |
+
+## Phase 1 CI and Release evidence (2026-12-17)
+
+### Build workflow (`build.yml`)
+
+- Run: <https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49976719310>
+  (`main`, commit `f6c57fc`, push)
+- Result: **success on attempt 1**; job `Debug APK + lint` passed in 3m51s on
+  `ubuntu-latest`.
+- Steps passed: JDK 17, Android SDK `platforms;android-37.2` +
+  `build-tools;37.0.0`, Gradle setup (`cache-provider: basic`),
+  `testDebugUnitTest lintDebug assembleDebug` with
+  `-PappVersionName=0.2.0-dev.<run_number>`, offline manifest + `arm64-v8a`
+  check, debug APK + lint report upload.
+- Only annotation: the known non-blocking "Gradle 9.6.0 is out of date"
+  notice from setup-gradle (intentionally pinned).
+
+### Release workflow (`release.yml`) and GitHub Release
+
+- Tag pushed: `v0.2.0` (annotated, points at commit `f6c57fc`).
+- Run: <https://github.com/DataLearn10X/NikonAIStudio/actions/runs/49977270828>
+- Result: **success on attempt 1**; job `Signed release APK` passed in 2m16s.
+- Steps passed: validate four secrets (values hidden), decode keystore to
+  runner temp, `testDebugUnitTest assembleRelease` with
+  `-PappVersionCode=2 -PappVersionName=0.2.0`, `apksigner verify`, permission /
+  SDK / version / ABI checks, SHA-256 file, GitHub Release publish.
+- Release page: <https://github.com/DataLearn10X/NikonAIStudio/releases/tag/v0.2.0>
+  (published 2026-12-17T04:40:42Z, not draft, not prerelease).
+- Assets:
+  - `NikonAIStudio-v0.2.0.apk` — 2,537,455 bytes (2.42 MiB)
+  - `NikonAIStudio-v0.2.0.apk.sha256` — contains
+    `ff08bd193fa0d85fdc83df23825aa93ae7a2aa535a3d904770cce6fd54d79bb3  NikonAIStudio-v0.2.0.apk`
+
+### Downloaded Release APK re-verified locally
+
+- Downloaded from GitHub Release into
+  `C:\Users\SHUBHAM S\Documents\NikonAIStudio-staging\release-download\v0.2.0\`.
+- SHA-256 of downloaded file:
+  `ff08bd193fa0d85fdc83df23825aa93ae7a2aa535a3d904770cce6fd54d79bb3`
+  — matches the `.sha256` asset and GitHub's asset digest.
+- `apksigner verify --verbose --print-certs`: **Verifies**; APK Signature
+  Scheme v2: **true**; V2 Signer DN `CN=Nikon AI Studio, O=Personal, C=IN`;
+  certificate SHA-256
+  `24cc27e1db720ff7a30132c038e160db90bb10352e9560aa000fad0263e1d7f3`
+  (same certificate as v0.1.0 and the personal keystore); RSA 4096.
+- `aapt2 dump badging`: package `com.shubh.nikonaistudio`, `versionCode=2`,
+  `versionName=0.2.0`, `minSdkVersion=34`, `targetSdkVersion=37`,
+  `compileSdkVersion=37`, `native-code: 'arm64-v8a'`.
+- `aapt2 dump permissions`: no `android.permission.INTERNET`; only
+  `com.shubh.nikonaistudio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`
+  (auto-generated AndroidX signature permission).
 
 ## Local build evidence (2026-12-17)
 
@@ -191,10 +242,10 @@ OOM, cancellable. Before implementation:
 
 ## Next action
 
-1. Push Phase 1, confirm the Build workflow is green, tag and publish
-   `v0.2.0`, and re-verify the signed Release APK (SHA-256, signer cert,
-   version 0.2.0, minSdk 34 / targetSdk 37, arm64-v8a, no `INTERNET`).
-2. Run `docs/PHASE-1-TESTING.md` on the Galaxy S25 Ultra and send back the
-   screenshots + shared `studio.log`.
+1. Install the signed `v0.2.0` Release APK on the Galaxy S25 Ultra and run
+   `docs/PHASE-1-TESTING.md`; send back the screenshots (especially the export
+   success dialog with the measured time and the Diagnostics encoder check),
+   the shared `studio.log`, and the phone model + Android build number.
+2. Also complete the still-pending Phase 0 device + keystore-backup proof.
 3. Only after Phase 1 DoD evidence: stage and evaluate a licensed denoiser
    model (see Phase 2 gate) before adding ONNX Runtime or any model to `app/`.

@@ -570,3 +570,43 @@ for a real API-level problem.
 
 **Revisit if:** Unit tests need Android resources (would move to Robolectric or
 instrumented tests).
+
+---
+
+## 2026-12-17 — Phase 1 release v0.2.0 and lint `NewApi` fix
+
+**Context:** First full Phase 1 local build failed `:app:lintDebug` with one
+error (`NewApi`: `RuntimeShader#setWorkingColorSpace` requires API 37, minSdk
+34) and three warnings (`EmptySuperCall` on `super.onCleared()`, a string used
+for a plural count, and proxy badge wording).
+
+**Options considered:**
+1. Suppress or disable the `NewApi` lint check, or raise minSdk to 37.
+2. Gate the call in code with `Build.VERSION.SDK_INT >= 37`, keep
+   `minSdk = 34`, and keep the window in default sRGB colour mode on API 34–36.
+
+**Decision:** Option 2. `PreviewShader` calls
+`setWorkingColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))` only on API 37+;
+`MainActivity` sets `window.colorMode = ActivityInfo.COLOR_MODE_DEFAULT` so the
+AGSL working colour space is sRGB on Android 14–16 as well. Fixed all three
+warnings: removed the empty `super.onCleared()`, converted `recent_count` to a
+`<plurals>` resource, and reworded the proxy badge
+(`Proxy %1$d × %2$d`). No lint rule was disabled.
+
+**Result (verified 2026-12-17):**
+- Local clean `testDebugUnitTest lintDebug assembleDebug assembleRelease`:
+  BUILD SUCCESSFUL in 4m 10s; lint "No issues found"; 49/49 JVM tests pass;
+  debug APK 35,503,702 bytes; unsigned release 2,525,175 bytes (R8 passed with
+  Room, Navigation Compose, ExifInterface; no extra keep rules needed).
+- Build run 49976719310 green on attempt 1 (3m51s); tag `v0.2.0` →
+  Release run 49977270828 green on attempt 1 (2m16s); Release published
+  2026-12-17T04:40:42Z.
+- Downloaded Release APK re-verified: 2,537,455 bytes (2.42 MiB), SHA-256
+  `ff08bd193fa0d85fdc83df23825aa93ae7a2aa535a3d904770cce6fd54d79bb3`
+  (matches `.sha256` + GitHub digest), v2 signature verifies with the personal
+  keystore cert (`24cc27e1…`), versionCode 2, versionName `0.2.0`, minSdk 34,
+  targetSdk 37, `arm64-v8a` only, no `INTERNET` permission.
+- On-device Phase 1 checks remain pending (see `docs/PHASE-1-TESTING.md`).
+
+**Revisit if:** A device on Android 14–16 shows preview/export colour drift
+caused by the window colour space.

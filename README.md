@@ -8,9 +8,11 @@ primary target (`arm64-v8a` only).
 EXIF-orientation-correct decode, 11 sliders with AGSL preview, before/after
 compare, persistent undo/redo history, JPEG 90/95/100 export to
 `Pictures/NikonAIStudio` with metadata preservation, and in-app Diagnostics.
-Local build, 49 JVM unit tests, and Android Lint pass. **Pending:** signed
-`v0.2.0` CI release and all real-device evidence on the Galaxy S25 Ultra
-(see [`docs/PHASE-1-TESTING.md`](docs/PHASE-1-TESTING.md)). See
+Local build, 49 JVM unit tests, Android Lint, CI Build, and the signed
+`v0.2.0` Release all pass; the Release APK is re-verified (SHA-256, v2
+signature, version `0.2.0`, no `INTERNET`, `arm64-v8a` only). **Pending:** all
+real-device evidence on the Galaxy S25 Ultra (see
+[`docs/PHASE-1-TESTING.md`](docs/PHASE-1-TESTING.md)). See
 [`docs/STATUS.md`](docs/STATUS.md).
 
 - Repository: <https://github.com/DataLearn10X/NikonAIStudio>

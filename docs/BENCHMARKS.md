@@ -149,6 +149,15 @@ No NaN/Inf. High-frequency synthetic texture was visibly smoothed by the model
 `NikonAIStudio-staging\logs\nafnet-w32-pc-sanity.json`; model card:
 `NikonAIStudio-staging\models\candidates\nafnet-sidd-w32\MODEL-CARD.md`.
 
+**Staging-only tiling prototype (2026-12-17, PC CPU, not a quality benchmark):**
+on a 1024×768 synthetic noisy scene, 512 px tiles / 32 px overlap with cosine
+feather blending (6 tiles) vs a single full-image run: PSNR between outputs
+40.65 dB, no visible seams, seam-band mean abs diff 0.0081 vs 0.0055 interior;
+tiled PSNR vs clean 25.88 dB (full 26.26 dB, noisy 20.41 dB). Grid math checks
+pass (4000×3000 = 63 tiles; weights normalize exactly to 1.0). Data:
+`NikonAIStudio-staging\logs\nafnet-w32-pc-tiling.json`; real-photo/on-device
+seam checks still pending.
+
 ### Planned test set (Phase 2–5)
 
 | Category | Target count | Collected | Notes |

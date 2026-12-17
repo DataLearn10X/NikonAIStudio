@@ -219,6 +219,15 @@ OOM, cancellable. Before implementation:
   visibly smoothed, so Phase 2 needs real-Nikon-JPEG quality measurement and
   likely a strength/blend control. Data:
   `NikonAIStudio-staging\logs\nafnet-w32-pc-sanity.json`.
+- **PC tiling prototype (staging only):** the planned Phase 2 algorithm
+  (512 px tiles, 32 px overlap / 480 px stride, cosine feather weights,
+  normalize by weight sum, last tile clamped) was prototyped in Python:
+  4000×3000 → 63 tiles; weights normalize exactly to 1.0; on a 1024×768
+  synthetic noisy scene tiled (6 tiles) vs single full-image run = 40.65 dB
+  PSNR, no visible seams, boundary gradient matches full run, tiled PSNR vs
+  clean 25.88 dB vs full 26.26 dB (noisy 20.41 dB). PC only; real-photo and
+  on-device seam tests still pending. Data:
+  `NikonAIStudio-staging\logs\nafnet-w32-pc-tiling.json`.
 - **ONNX Runtime dependency (audited in staging — NOT added to `app/`):**
   `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` — MIT (+ Apache-2.0
   notice for the bundled 1DS telemetry client), AAR 59,335,382 B, SHA-256

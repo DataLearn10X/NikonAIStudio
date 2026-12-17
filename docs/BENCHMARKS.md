@@ -138,7 +138,16 @@ signed `v0.2.0` Release APK and Airplane mode on.
 ## 3. Quality benchmarks (later phases — not started)
 
 No Nikon Z50 II images have been imported or processed yet. No 30-image test
-set has been collected. No quality numbers exist yet.
+set has been collected. No real-photo quality numbers exist yet.
+
+**Staging-only synthetic sanity (2026-12-17, PC CPU, not a quality benchmark):**
+the staged NAFNet-SIDD-width32 ONNX candidate was run on a procedural 512×512
+image + Gaussian noise σ=25/255: PSNR vs clean 20.357 dB (noisy) → 26.878 dB
+(FP32) / 26.879 dB (FP16); FP16 vs FP32 PSNR 88.5 dB (max abs diff 0.000476).
+No NaN/Inf. High-frequency synthetic texture was visibly smoothed by the model
+(real-photo impact unmeasured). Data:
+`NikonAIStudio-staging\logs\nafnet-w32-pc-sanity.json`; model card:
+`NikonAIStudio-staging\models\candidates\nafnet-sidd-w32\MODEL-CARD.md`.
 
 ### Planned test set (Phase 2–5)
 

@@ -211,6 +211,14 @@ OOM, cancellable. Before implementation:
   the 12 MP ≤ 30 s Phase 2 budget. FP16 is not faster on CPU EP (only halves
   asset size). Must be measured on the S25 Ultra before approval; if it misses
   30 s, evaluate lighter models or a documented alternative.
+- **PC synthetic sanity check (staging only — NOT a real-photo quality claim):**
+  on a procedural 512×512 image + Gaussian noise σ=25/255, PSNR vs clean rose
+  20.36 → 26.88 dB (FP32) / 26.88 dB (FP16); FP16 vs FP32 = 88.5 dB PSNR, max
+  abs diff 0.00048 (numerically equivalent). Output was finite everywhere;
+  edges/stripes preserved. The synthetic high-frequency texture patch was
+  visibly smoothed, so Phase 2 needs real-Nikon-JPEG quality measurement and
+  likely a strength/blend control. Data:
+  `NikonAIStudio-staging\logs\nafnet-w32-pc-sanity.json`.
 - **ONNX Runtime dependency (audited in staging — NOT added to `app/`):**
   `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` — MIT (+ Apache-2.0
   notice for the bundled 1DS telemetry client), AAR 59,335,382 B, SHA-256

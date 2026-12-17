@@ -170,3 +170,26 @@ Changes since the Phase 0 audit (69 → 77 artifacts): added `exifinterface`,
   sharing the diagnostics log; it needs no extra dependency beyond `core-ktx`.
 - **Future phases:** adding ONNX Runtime or a bundled model requires a new
   license/size/minSdk/date audit and model card before use.
+
+## Phase 2 candidate — audited, NOT a dependency yet
+
+**Not declared in `gradle/libs.versions.toml` or `app/build.gradle.kts`; not in the APK.**
+Staging-only audit (2026-12-17), full report:
+`C:\Users\SHUBHAM S\Documents\NikonAIStudio-staging\models\candidates\ort-audit\ORT-ANDROID-1.32.0-AUDIT.md`.
+
+| Candidate | License | Artifact size | minSdk | Published (UTC) | Notes |
+|---|---|---:|---:|---|---|
+| `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` | MIT (POM) + Apache-2.0 notice for bundled 1DS telemetry client (`META-INF/LICENSE-1DS`) | AAR 59,335,382 B (56.59 MiB), SHA-256 `8e8dbb412ed4939675a157702f0c1e3621b436a645af7f7244536ac20bfad628` | 24 | 2026-11-13 | No transitive deps; arm64-v8a native libs 36,429,976 B; XNNPACK EP present; `onnxruntime-mobile` discontinued at 1.18.0. |
+
+**Blocking finding (must be fixed before the dependency is added in Phase 2):**
+the AAR manifest declares `android.permission.INTERNET` and
+`android.permission.ACCESS_NETWORK_STATE` plus a startup provider
+`ai.onnxruntime.TelemetryInitializer` (`${applicationId}.onnxruntime_telemetry_initializer`)
+that initializes Microsoft 1DS telemetry; telemetry is on by default (present
+since at least 1.29.0). Planned mitigation, to be verified in the built APK:
+remove both permissions and the provider with `tools:node="remove"`, call
+`Os.setenv("ORT_DISABLE_TELEMETRY", "1", false)` before ORT loads, call
+`OrtEnvironment.setTelemetry(false)`, and extend the CI offline check to fail
+on any `INTERNET` permission or telemetry provider. Estimated release APK with
+the FP16 NAFNet model ≈ 93 MB (under the 150 MB cap); FP32 model would be
+≈ 148–156 MB (borderline/over).

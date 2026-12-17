@@ -648,3 +648,40 @@ architecture decision if ORT CPU EP is too slow).
 **Revisit if:** Phase 1 DoD evidence arrives (then benchmark on the S25 Ultra)
 or the user explicitly approves an architecture change (for example a
 GPU/NPU LiteRT path) before device proof.
+
+---
+
+## 2026-12-17 — ONNX Runtime Android 1.32.0 candidate audit (staging only)
+
+**Context:** While the phone is still unavailable, the Phase 2 runtime
+dependency was audited in staging without adding it to `app/`.
+
+**Audit facts (`ort-audit/ORT-ANDROID-1.32.0-AUDIT.md`):**
+- `com.microsoft.onnxruntime:onnxruntime-android:1.32.0`: MIT (+ Apache-2.0
+  notice for bundled 1DS telemetry client), AAR 59,335,382 B, SHA-256
+  `8e8dbb41…bfad628`, published 2026-11-13, minSdk 24, no transitive deps.
+  `onnxruntime-mobile` discontinued at 1.18.0.
+- arm64-v8a native libs 36,429,976 B; XNNPACK EP compiled in.
+- **AAR manifest declares `INTERNET` + `ACCESS_NETWORK_STATE` and a startup
+  ContentProvider `ai.onnxruntime.TelemetryInitializer`** that initializes the
+  Microsoft 1DS telemetry HttpClient; telemetry is on by default (same in
+  1.29.0, 1.30.0, 1.31.0, 1.31.1). Collector URL:
+  `https://mobile.events.data.microsoft.com/OneCollector/1.0`.
+- Native code checks `ORT_DISABLE_TELEMETRY` (`1/true/yes/on/y`) for an
+  irreversible full opt-out before creating the uploader/device id.
+
+**Options considered:**
+1. Add ORT 1.32.0 as-is — rejected: breaks the offline-only promise and the
+   CI no-`INTERNET` check.
+2. Pin an older ORT version — rejected: 1.29.0–1.31.1 all carry the same
+   permissions and provider.
+3. Keep staging-only for now and plan to strip the manifest entries, set
+   `ORT_DISABLE_TELEMETRY=1` before ORT loads, call `setTelemetry(false)`,
+   and verify the built APK.
+
+**Decision:** Option 3. **No change to `app/` or Gradle.** Recorded the audit
+facts in `docs/DEPENDENCIES.md`, `docs/STATUS.md`, and staging license docs.
+
+**Revisit if:** Phase 2 starts (after Phase 1 device evidence + on-device
+NAFNet benchmark); then implement the four mitigations and extend the CI
+offline check to fail on `INTERNET` or `onnxruntime_telemetry_initializer`.

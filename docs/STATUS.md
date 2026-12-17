@@ -211,12 +211,24 @@ OOM, cancellable. Before implementation:
   the 12 MP ≤ 30 s Phase 2 budget. FP16 is not faster on CPU EP (only halves
   asset size). Must be measured on the S25 Ultra before approval; if it misses
   30 s, evaluate lighter models or a documented alternative.
-- **ONNX Runtime dependency (not added to `app/`):** latest
-  `com.microsoft.onnxruntime:onnxruntime-android` is 1.32.0 — MIT, AAR
-  59,335,382 B (56.6 MiB), published 2026-11-13 on Maven Central. ORT 59 MB +
-  FP16 model 59 MB + app ≈ 121 MB, inside the 150 MB APK cap but tight;
-  FP32 (117 MB) would exceed the cap. Needs a full dependency audit entry
-  before use.
+- **ONNX Runtime dependency (audited in staging — NOT added to `app/`):**
+  `com.microsoft.onnxruntime:onnxruntime-android:1.32.0` — MIT (+ Apache-2.0
+  notice for the bundled 1DS telemetry client), AAR 59,335,382 B, SHA-256
+  `8e8dbb41…bfad628`, published 2026-11-13, minSdk 24, no transitive deps;
+  `onnxruntime-mobile` is discontinued at 1.18.0. With the app's
+  `arm64-v8a` filter only the arm64 native libs are packaged
+  (36,429,976 B, stored uncompressed); XNNPACK EP is present. Estimated
+  release APK with FP16 model ≈ 93 MB (under 150 MB cap); FP32 would be
+  ≈ 148–156 MB (borderline/over). Audit:
+  `NikonAIStudio-staging\models\candidates\ort-audit\ORT-ANDROID-1.32.0-AUDIT.md`.
+- **Blocking ORT finding for Phase 2:** the AAR manifest declares `INTERNET`
+  + `ACCESS_NETWORK_STATE` and a startup provider `TelemetryInitializer`
+  (Microsoft 1DS telemetry, on by default; same in 1.29.0–1.32.0). Adding ORT
+  naively would break the offline-only guarantee. Required mitigations when
+  ORT is added: remove both permissions and the provider via
+  `tools:node="remove"`, call `Os.setenv("ORT_DISABLE_TELEMETRY", "1", false)`
+  before ORT loads, call `OrtEnvironment.setTelemetry(false)`, and extend the
+  CI offline check to fail on `INTERNET` or the telemetry provider.
 - Reference-only lead (not downloaded): `litert-community/NAFNet-SIDD-width32-LiteRT`
   (MIT, LiteRT GPU/NPU). It is outside the pinned ONNX Runtime + XNNPACK
   architecture, so using it would need an explicit architecture decision.

@@ -1,6 +1,6 @@
 # Nikon AI Studio — Roadmap & Scope
 
-**Last updated:** 2026-12-17
+**Last updated:** 2026-12-18
 **Source of truth for phases and budgets:** `NikonAIStudio-MASTER-PROMPT-v2.md`
 (§5 hard budgets, §7 scope control, §14 phases + DoD).
 **Related:** [`STATUS.md`](STATUS.md) · [`BENCHMARKS.md`](BENCHMARKS.md) ·
@@ -10,7 +10,7 @@ Status legend: **Done (code + release)** — implemented, built, released; devic
 proof may still be pending. **Staging** — evaluated outside `app/` only; not in
 the app. **Not started** — no code yet. **Gate** — waiting on a previous DoD.
 
-## 1. Phase dashboard (as of 2026-12-17)
+## 1. Phase dashboard (as of 2026-12-18)
 
 | Phase | Status | Done | Left / gate |
 |---|---|---|---|
@@ -18,7 +18,7 @@ the app. **Not started** — no code yet. **Gate** — waiting on a previous DoD
 | 1 — Working editor | Code + release done (`v0.2.0`); **device proof 0/15** | 11 sliders, compare (toggle + hold), undo/redo/reset, Room history, JPEG 90/95/100 export, EXIF metadata writer, offline manifest, Diagnostics | `docs/PHASE-1-TESTING.md` steps 1–15 on the Galaxy S25 Ultra (real Nikon JPEGs, 20 MP export ≤ 15 s, gravity/EXIF checks, Airplane mode) |
 | 2 — AI engine | **Not started in `app/`**; staging prep done | NAFNet-SIDD-width32 FP16 candidate + model card; ORT 1.32.0 audit, manifest stripping + R8 check; benchmark harness APK; PC sanity + tiling prototype; golden vectors; integration plan | **Gate:** Phase 1 device evidence **and** S25 Ultra benchmark (12 MP ≤ 30 s, memory ≤ ~400 MB, cancellation). Then integrate ORT + tiled denoise + measured quality delta |
 | 3 — Intelligent editing | Not started | — | **Gate:** Phase 2 DoD. Rule-based Director: scene class (portrait/landscape/wildlife/other), clipping/noise/sharpness, face/skin regions, white balance, preset + strength recommendation, user override, guardrails |
-| 4 — Professional editing | Not started | Real-ESRGAN staging PC evaluation for the 2x candidate | **Gate:** Phase 3 DoD. 5 presets tuned + benchmarked, batch editing, advanced export controls (24 MP default / 50 MP hard cap), AI 2x upscale (input ≤ 12 MP, ≤ 60 s), experimental 4x (input ≤ 3 MP), guardrail tests |
+| 4 — Professional editing | Not started | Real-ESRGAN staging PC evaluation + streaming tile/strip 2x prototype (PC synthetic only; 12 MP extrapolation ~5.4–5.7 min vs 60 s budget) | **Gate:** Phase 3 DoD. 5 presets tuned + benchmarked, batch editing, advanced export controls (24 MP default / 50 MP hard cap), AI 2x upscale (input ≤ 12 MP, ≤ 60 s), experimental 4x (input ≤ 3 MP), guardrail tests |
 | 5 — Testing & release | Not started | — | 30-photo Nikon Z50 II test set (0/30), Samsung comparison protocol, airplane-mode test, battery/thermal/memory tests, final signed release, backup + rollback docs |
 
 **Current blocker:** no Galaxy S25 Ultra connected (`adb devices` empty on
@@ -35,7 +35,7 @@ post-Phase 5 **Generative Lab**, never in front of the current gates.
 | Feature | Planned phase | Staging status (2026-12-17) | Notes |
 |---|---|---|---|
 | AI Denoise | Phase 2 | NAFNet w32 FP16 staged; PC sanity 20.36 → 26.88 dB on synthetic; tiling prototype PSNR 40.65 dB tiled vs full; on-device benchmark pending | 12 MP ≤ 30 s; strength/blend control likely needed (texture smoothing seen on synthetic) |
-| AI 2x Upscale | Phase 4 (master prompt "later phases") | Real-ESRGAN PC eval done: `realesr-general-x4v3` (2.3 MiB, BSD-3) leading candidate, 512² tile 4.53 s PC, 12 MP PC estimate ≈285 s vs 60 s budget; `RealESRGAN_x2plus` 64 MB and slower → not preferred | input ≤ 12 MP; 2x of 12 MP = 48 MP (> 24 MP default cap, ≤ 50 MP hard cap) → explicit opt-in; real-photo quality + S25 Ultra benchmark pending |
+| AI 2x Upscale | Phase 4 (master prompt "later phases") | Real-ESRGAN PC eval done: `realesr-general-x4v3` (2.3 MiB, BSD-3) leading candidate, 512² tile 4.53 s PC, 12 MP PC estimate ≈285 s vs 60 s budget; `RealESRGAN_x2plus` 64 MB and slower → not preferred. Streaming tile/strip prototype 2026-12-18 (`docs/REALESRGAN-2X-PIPELINE.md`, `logs/upscale-streaming-pc-eval.json`): tile 256 provisional, 32 px overlap, cosine feather blend, fixed carries; self-tests 17/17; synthetic tile-256 PSNR 63.3 dB vs full-image ref (mean diff 0.027 u8, no visible seams); logical 12 MP → 48 MP buffers 256.9 MiB (excl. ORT overhead); PC 12 MP extrapolation ~323.6 s (tile 512 ~343.3 s) vs 60 s budget | input ≤ 12 MP; 2x of 12 MP = 48 MP (> 24 MP default cap, ≤ 50 MP hard cap) → explicit opt-in; synthetic PC only — real-photo seam/quality + S25 Ultra benchmark + 48 MP export pending |
 | AI Director (auto enhance) | Phase 3 | Not started | Rule-based v1 per master prompt; scene classification, clipping, noise, sharpness, skin detection; recommendation + strength + manual override |
 | 5 Natural Presets | Phase 4 | Not started | Nikon Natural Pro, Golden Travel, Landscape Pro, Portrait Natural, Low Light Recovery |
 | Portrait Soft look | Phase 4 (preset) | Not started | Existing Texture/Clarity negative + low Sharpening + skin protection; no extra model |
@@ -77,7 +77,8 @@ post-Phase 5 **Generative Lab**, never in front of the current gates.
    tiled, cancellable, quality delta on real Nikon JPEGs).
 3. Phase 3 Director rules + skin protection + highlight/shadow recovery.
 4. Phase 4: 5 presets, Portrait Soft, lens finishing, batch editing, advanced
-   export, AI 2x upscale (benchmark-gated), experimental 4x.
+   export, AI 2x upscale (streaming tile/strip PC prototype done, S25 Ultra
+   benchmark-gated), experimental 4x.
 5. Tier 2 optional AI Portrait Background Blur (after real-portrait validation).
 6. Phase 5: 30-photo test set, Samsung comparison, battery/thermal/memory,
    final signed release, rollback docs.

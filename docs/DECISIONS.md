@@ -1026,3 +1026,71 @@ using the saved alpha masks; no app code or dependency.
 **Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), more
 real Nikon portraits are available to tune thresholds, or a better
 matting/person-detection model is evaluated.
+
+---
+
+## 2026-12-18 - AI 2x upscale streaming tile/strip pipeline prototype (staging only)
+
+**Context:** Phone still absent on 2026-12-18 (`adb devices` empty). The
+earlier Real-ESRGAN PC eval left the 12 MP 2x path with a 12 MB tile-256 /
+48 MB tile-512 fp32 output and a 48 MP result that cannot be held as a float
+plane; design and prototype the streaming tile/strip pipeline with feather
+blending before any Phase 4 app work.
+
+**Prototype (`NikonAIStudio-staging/tools/eval_upscale_streaming.py`,
+`logs/upscale-streaming-pc-eval.json`, `logs/upscale-streaming-pc-eval.log`,
+design `docs/REALESRGAN-2X-PIPELINE.md`, previews
+`logs/upscale-streaming-{fullref,tile256,tile512,seam-panel}.png`):**
+- Uniform padded tile grid: tile 256 (provisional) or 512, 32 px input
+  overlap = 64 px output, stride `tile - 32`, starts `0, stride, ...` until
+  the last tile covers the image, replicate-pad the edge tile instead of
+  clamping, write only valid output pixels. 4000×3000 input: 252 tiles
+  (tile 256) or 63 tiles (tile 512).
+- Each tile: `realesr-general-x4v3` 4x output clipped to [0, 1] and 2×2
+  box-averaged to 2x immediately; column-strip streaming left→right /
+  top→bottom with fixed vertical and horizontal carries and separable cosine
+  feather weights `(i + 0.5) / 64` normalized by weight sum; no full float
+  output plane; every output pixel written exactly once.
+- Planner self-tests 17/17 pass; a fake 4x-nearest model reproduced exact 2x
+  nearest output (`maxdiff = 0`) on 300×200, 513×300, 512×512 and 517×389
+  images.
+- Real model on a synthetic 1024×768 → 2048×1536 scene (procedural scene
+  box-downsampled 2x), ORT 1.32.0 CPU EP 4 threads, model load 62.9 ms:
+  full-image reference 14,376.0 ms (native 4096×3072 fp32 = 151 MB).
+  - tile 256: 20 tiles (5×4), 25,686.4 ms total (mean 1,284.3 ms/tile,
+    636.9 ms overhead), PSNR vs full-image ref **63.305 dB**, SSIM 0.99976,
+    mean abs diff 0.027 u8, max 11 u8; no visible seams (diff ×16 black).
+  - tile 512: 6 tiles (3×2), 32,693.2 ms total, PSNR 64.119 dB, SSIM 0.99982,
+    mean abs diff 0.022 u8, max 11 u8.
+  - Overlap-band mean abs diff vs reference ~0.056–0.069 u8 vs interior
+    0.020–0.023 u8 (2.4–3.5× relative, < 0.1 u8 absolute).
+- Logical live buffers for 4000×3000 input → 8000×6000 output: **256.9 MiB**
+  (tile 256; includes 183.1 MiB output bitmap + 45.8 MiB input bitmap) /
+  **304.6 MiB** (tile 512); excludes ORT runtime/workspace/allocator overhead,
+  not measured on device. A full native 4x fp32 plane would be ~2.3 GB.
+- PC 12 MP extrapolation from measured mean total per tile: **~323.6 s**
+  (tile 256, 252 tiles) / **~343.3 s** (tile 512, 63 tiles) — far over the
+  **60 s** budget and not a measured 12 MP run.
+
+**Decision:**
+- Tile 256 is the provisional default (lower memory, slightly faster on this
+  synthetic run; both reproduce full-image inference > 63 dB). Design keeps
+  the 32 px overlap / cosine feather / immediate 2×2 downsample / streaming
+  carries; cancellation discards partial output and `RunOptions` terminate
+  covers a running tile.
+- **Not validated for app:** synthetic PC scene only, not on-device speed or
+  real-photo quality. Before any Phase 4 work: Phase 3 DoD, S25 Ultra
+  benchmark (tile 256/512, default EP vs XNNPACK) within 60 s with margin,
+  real-photo seam/hair/texture quality review, 48 MP export path/time/thermal
+  (explicit >24 MP opt-in, 50 MP hard cap), and APK size check. If the device
+  also misses 60 s, evaluate a lighter/quantized model or propose a lower
+  input cap — do not ship unverified.
+- No Phase 2+/Phase 4 app work or new dependency; model remains
+  evaluation-only.
+
+**Recorded:** `NikonAIStudio-staging/docs/REALESRGAN-2X-PIPELINE.md`;
+`SCOPE-ADDITIONS-RESEARCH.md` §3, §6; `models/README.md`; `docs/ROADMAP.md`;
+`docs/STATUS.md`.
+
+**Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), or
+when starting Phase 4 / testing real-photo 2x quality and on-device timing.

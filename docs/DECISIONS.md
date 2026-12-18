@@ -924,3 +924,57 @@ a few photos, not benchmarks or quality claims.
 **Revisit if:** phone connects (run Phase 1 proof + NAFNet benchmark first), a
 better compact portrait-matting or inpainting model is found, or the user
 chooses one of the Tier 3 scope options.
+
+---
+
+## 2026-12-18 - MI-GAN full-resolution ROI + paste-back prototype and draft guardrails
+
+**Context:** Phone still absent on 2026-12-18 (`adb devices` empty). Staging
+continued the Tier 3 evaluation with a PC prototype of the full-resolution
+workflow (no app change, no dependency, no model approval), using the same
+real photos as the earlier MI-GAN real-photo tests.
+
+**Prototype (`NikonAIStudio-staging/tools/eval_inpaint_roi.py`,
+`logs/inpaint-roi-pc-eval.json`, panels `logs/inpaint-roi-*-panel.png`,
+contact sheet `logs/inpaint-roi-contact-sheet.jpg`):**
+- `plan_roi(mask)`: picks a 512x512 ROI centered on the mask bbox, clamped to
+  the image; edge-pads right/bottom when an image side is <512 (padded area is
+  never pasted back). Draft guardrails reject an empty mask, mask area >8% of
+  the 512x512 ROI (20,972 px), or mask bbox max side >224 px.
+- Planner self-tests passed 6/6 (ROI clamping on 4000x3000, small-image
+  padding on 300x480, empty-mask reject, 192^2 area reject, 256x80 bbox-side
+  reject, centered ROI on 1280x960).
+- Guardrail decisions matched the earlier visual verdicts on 10/10 hand-made
+  masks: accepted + run singer_mic, shoe_logo (borderline), facade_statue,
+  hole_32/64/128 at native resolution; rejected (not run) lighthouse_partial,
+  lighthouse_full, blurry_person, hole_192.
+- PC CPU 4 threads: 1,419-1,613 ms per run, 1,467-1,653 ms total. Paste-back
+  changes only the ROI; within it, a 1 px feather halo around the hole changes
+  <=449 px by at most 2 u8; raw model output outside the mask had mean diff
+  <=0.0025 u8. Every pixel outside the ROI is byte-identical by construction.
+- Visual review of native-resolution results: facade clean; 32/64 px holes
+  seamless; 128 px hole plausible from normal distance, slightly soft at ROI
+  zoom; shoe logo removed but fabric/piping becomes a soft band visible at
+  zoom; singer mic still turns into a pale smeared hand/blob (thumbnail-only).
+  The ROI/padding plumbing works, but the quality ceiling is unchanged.
+
+**Decision:**
+- MI-GAN remains **evaluation-only** and is at best a **"Small Object
+  Cleanup"** candidate: one hand-masked small object per 512x512 ROI, mask
+  <=~6-8% of the ROI, never a general People/Object Remover.
+- Draft guardrails (8% area, 224 px bbox side) are a UX safety limit derived
+  from only 10 hand-made masks on a few photos; they are not a validation set
+  and do not predict quality (accepted cases can still smear). Any later
+  proposal needs more real photos, the S25 Ultra benchmark, a real release-APK
+  size check, and the user's scope choice among: (a) small-object cleanup tool
+  only, (b) separate optional offline package for a stronger LaMa-class model
+  (92-208 MB), or (c) deferral.
+- No Phase 2+ / Tier 3 app work; generative guardrails unchanged. Phase 1
+  device proof + NAFNet on-device benchmark remain the gate.
+
+**Recorded:** `NikonAIStudio-staging/docs/SCOPE-ADDITIONS-RESEARCH.md` §5c, §6;
+`NikonAIStudio-staging/models/README.md`; `docs/ROADMAP.md`; `docs/STATUS.md`.
+
+**Revisit if:** phone connects (do Phase 1 proof + NAFNet benchmark first),
+more real-photo tests are available for threshold tuning, or the user picks a
+Tier 3 scope option.

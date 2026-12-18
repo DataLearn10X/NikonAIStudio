@@ -25,7 +25,7 @@ model passing review (see "Phase 2 gate" below).
 | Phase 3 | Not started | Rule-based Director, scene classification, clipping/noise/sharpness, skin-tone protection, highlight/shadow recovery, recommendations + override |
 | Phase 4 | Not started | 5 presets, batch editing, advanced export, AI 2x upscale (≤ 12 MP, ≤ 60 s), experimental 4x; staging PC eval of Real-ESRGAN done |
 | Phase 5 | Not started | 30-photo Nikon Z50 II test set (0/30), Samsung comparison, airplane-mode test, battery/thermal/memory tests, final signed release, rollback docs |
-| User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes → neither safe without guardrails. AI 2x: Real-ESRGAN PC eval done. People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB) but real-photo tests show only small/simple objects work; large objects/people leave ghosts → not a reliable people remover, scope decision needed. Gentle skin smoothing, lens finishing, JPEG artifact reduction not started — see `docs/ROADMAP.md` |
+| User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes → neither safe without guardrails. AI 2x: Real-ESRGAN PC eval done. People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB); real-photo tests show only small/simple objects work and full-res ROI + paste-back prototype with draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier verdicts (6 accepted, 4 rejected; 1.42–1.61 s/crop PC; outside-ROI untouched, feather halo max 2 u8) → still only a "small object cleanup" candidate, scope decision needed. Gentle skin smoothing, lens finishing, JPEG artifact reduction not started — see `docs/ROADMAP.md` |
 
 **Blocked right now:** Galaxy S25 Ultra is not connected (`adb devices` empty on
 2026-12-17 and 2026-12-18), so no phone evidence can be collected yet.
@@ -331,9 +331,9 @@ OOM, cancellable. Before implementation:
     outside-mask diff ≤ 4 u8. Budget on paper: 90,256,098 + 28,079,181 =
     118,335,279 B vs 150 MB cap (~30 MiB left). DeepFill v2 quantized
     (24.59 MB) rejected: ORT cannot load (`ExtractImagePatches`). Still
-    evaluation-only: real-photo removal quality, full-res ROI design,
-    on-device benchmark, and Generative Lab guardrails remain; deferred to
-    post-Phase 5.
+    evaluation-only: `logs/inpaint-real-*-panel.png` visual checks,
+    on-device benchmark, real release-APK size check and Generative Lab
+    guardrails remain; deferred to post-Phase 5.
   - MI-GAN real-photo tests (2026-12-18: `tools/eval_inpaint_real.py`,
     `logs/inpaint-real-pc-eval.json`, previews `logs/inpaint-real-*-panel.png`,
     contact sheet `logs/inpaint-real-contact-sheet.jpg`; local real reference
@@ -350,7 +350,29 @@ OOM, cancellable. Before implementation:
     with size guardrail + before/after preview, a separate optional offline
     package for a stronger (LaMa-class, 92–208 MB) model, or deferral. No app
     change.
-  - Full note: `NikonAIStudio-staging\docs\SCOPE-ADDITIONS-RESEARCH.md`.
+  - MI-GAN full-res ROI + paste-back prototype (2026-12-18:
+    `tools/eval_inpaint_roi.py`, `logs/inpaint-roi-pc-eval.json`, panels
+    `logs/inpaint-roi-*-panel.png`, contact sheet
+    `logs/inpaint-roi-contact-sheet.jpg`; staging only, no app change):
+    `plan_roi()` picks a 512×512 ROI centered on the mask bbox, clamped to the
+    image; images under 512 on a side are edge-padded; draft guardrails reject
+    empty masks, mask area > 8% of the ROI (20,972 px), or bbox max side >
+    224 px. Planner self-tests 6/6 pass. Guardrail decisions matched all 10
+    earlier visual verdicts: accepted + run `singer_mic`, `shoe_logo`,
+    `facade_statue`, `hole_32/64/128` on native images; rejected (not run)
+    `lighthouse_partial`, `lighthouse_full`, `blurry_person`, `hole_192`.
+    PC CPU 4 threads: 1,419–1,613 ms per run, 1,467–1,653 ms total; outside-ROI
+    pixels byte-identical by construction; after paste-back only a 1 px feather
+    halo changes (≤449 px, max 2 u8). Visual: facade clean; 32/64 holes
+    seamless; 128 hole plausible from normal distance but soft at ROI zoom;
+    shoe logo removed with visible soft band at zoom; singer mic still becomes
+    a pale smeared blob. Caveat: 10 hand-made masks on a few photos, not a
+    validation set; guardrails are size safety only and do not guarantee
+    quality. MI-GAN remains a **small-object cleanup** candidate at best, not
+    a general People/Object Remover; scope decision (small-object tool /
+    optional separate LaMa-class package / defer) + on-device benchmark +
+    release-APK size check still pending.
+  - Full note: `NikonAIStudio-staging\docs\SCOPE-ADDITIONS-RESEARCH.md` §4–5c.
 
 ## Version pinning summary
 

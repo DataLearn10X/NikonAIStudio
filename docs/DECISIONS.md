@@ -1094,3 +1094,80 @@ design `docs/REALESRGAN-2X-PIPELINE.md`, previews
 
 **Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), or
 when starting Phase 4 / testing real-photo 2x quality and on-device timing.
+
+---
+
+## 2026-12-18 - Streaming 2x real-photo seam/consistency test (staging only)
+
+**Context:** Phone still absent on 2026-12-18 (`adb devices` empty). The
+streaming tile/strip 2x prototype had only been checked on one synthetic
+scene; real-photo behaviour (seams on hair/foliage/edges, texture smoothing,
+boundary handling) was unknown before any Phase 4 work.
+
+**Prototype (`NikonAIStudio-staging/tools/eval_upscale_real.py`,
+`logs/upscale-real-pc-eval.json`, `logs/upscale-real-pc-eval.log`, contact
+sheet `logs/upscale-real-contact-sheet.jpg`, per-image
+`logs/upscale-real-<name>-{detail,hotspot,hotspot-zoom,zoom}.jpg` and
+`-diff-x16.png`; staging only, no app change):**
+- Five non-Nikon real stills: Obama face crop 1024×768 (public-domain
+  portrait), Audrey 700×480, Flowers 500×375, Window 400×400, Lighthouse
+  640×427 (RNI15 research stills + glfx sample). Each compares streamed tile
+  256 (`realesr-general-x4v3`, ORT 1.32.0 CPU EP 4 threads, model load
+  116.3 ms) against full-image inference on the same photo; tile 512 run on
+  the Obama crop only. No high-resolution ground truth exists for these
+  photos, so this is a seam/consistency check, **not** a quality-improvement
+  claim.
+- Runtime (PC): full-image reference 2.8–16.5 s; streamed tile 256
+  5.1–26.5 s (mean 1.12–1.42 s/tile, 4–20 tiles); tile 512 Obama crop
+  34.8 s (6 tiles).
+- Tile 256 vs full-image reference: PSNR **37.287–63.669 dB**, SSIM
+  **0.99403–0.99983**, mean abs diff **0.020–0.574 u8**, max **12–181 u8**
+  (Obama 60.242 dB / 0.99967 / max 69; Audrey 63.669 / 0.99983 / max 12;
+  Flowers 37.287 / 0.99403 / max 181; Window 46.333 / 0.99920 / max 106;
+  Lighthouse 55.256 / 0.99939 / max 70). Tile 512 Obama crop: 61.003 dB /
+  0.99976 / max 69.
+- **Interior pixels are bit-identical (0 diff) on all five photos:** every
+  pixel outside the 64 px seam bands and the right/bottom 64 px edge band is
+  unchanged from full-image inference. The streaming/blending bookkeeping
+  itself does not perturb interior pixels.
+- Seam bands (64 output px): mean per-pixel max-channel diff **0.18–1.31 u8**
+  (portraits 0.18–0.20, Window 0.45, noisy Flowers 1.31 with 6.2% >2 u8 /
+  1.64% >10 / 0.60% >25 / 0.13% >50). Detail, hotspot and ×2 zoom panels show
+  **no visible seam line at 100%** in these five stills.
+- **Edge band dominates the big numbers:** every max-difference pixel lies
+  in the right/bottom 64 px zone where the last tile is replicate-padded
+  (Obama y=1533 bottom edge, Flowers x=997, Window x=799, Lighthouse
+  x=1279, Audrey x=1398) — mean 0.33–5.79 u8, Flowers 16.4% >10 u8, Window
+  2.8%, others 0.003–0.24%. This is a boundary-condition difference versus
+  the zero-padded full-image graph, not seam blending; it was not visibly
+  banded in these stills, but real-Nikon checking remains and a
+  clamp-last-tile edge variant is an open option.
+- Texture note (not a quality claim): tile-256 Laplacian variance
+  37.96–549.2 vs bilinear 6.46–847.25. On the noisy Flowers photo the model
+  smooths grain into soft blobs (Laplacian 847.25 → 103.52). Real Nikon
+  foliage/noise behaviour needs review before claiming a benefit.
+- Limits: PC CPU 4 threads, five small/medium non-Nikon stills, tile 512 on
+  one crop only, no high-res ground truth; real Nikon JPEGs, full 12 MP
+  inputs, S25 Ultra timing and 48 MP export remain untested.
+
+**Decision:**
+- Streaming pipeline architecture (tile 256 provisional, 32 px overlap,
+  cosine feather blend, immediate 2×2 downsample, streaming carries) is
+  **consistent with full-image inference on these five stills** and stays
+  evaluation-only; no change to the provisional tile-256 default.
+- Before any Phase 4 app work: real Nikon JPEG quality review (hair,
+  foliage, noise/grain, skin) and edge-band check against bilinear/straight
+  resize; if edge banding shows up, test a clamp-last-tile edge variant in
+  staging and record it here. Synthetic +1.3–1.7 dB PSNR is not a real-photo
+  quality claim.
+- Still gated on Phase 1 device evidence, NAFNet on-device benchmark, S25
+  Ultra 2x timing ≤ 60 s with margin (PC extrapolation ~323.6 s), 48 MP
+  export/opt-in flow and APK ≤ 150 MB check. No `app/` change, no new
+  dependency.
+
+**Recorded:** `NikonAIStudio-staging/docs/REALESRGAN-2X-PIPELINE.md` §5b, §6;
+`SCOPE-ADDITIONS-RESEARCH.md` §3, §6; `models/README.md`; `docs/ROADMAP.md`;
+`docs/STATUS.md`.
+
+**Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), or
+when starting Phase 4 / testing real Nikon 2x quality and edge handling.

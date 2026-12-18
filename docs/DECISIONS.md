@@ -978,3 +978,51 @@ contact sheet `logs/inpaint-roi-contact-sheet.jpg`):**
 **Revisit if:** phone connects (do Phase 1 proof + NAFNet benchmark first),
 more real-photo tests are available for threshold tuning, or the user picks a
 Tier 3 scope option.
+
+---
+
+## 2026-12-18 - Portrait blur mask-sanity guardrail prototype (staging only)
+
+**Context:** Phone still absent on 2026-12-18 (`adb devices` empty). The
+multi-portrait test showed MediaPipe can return an empty mask (helmet close-up)
+and MODNet can return fragmented masks (movie, helmet) that would blur the whole
+photo if unguarded. Prototype a structural guardrail for Tier 2 portrait blur
+using the saved alpha masks; no app code or dependency.
+
+**Prototype (`NikonAIStudio-staging/tools/eval_portrait_guardrail.py`,
+`logs/portrait-guardrail-pc-eval.json`, `logs/portrait-guardrail-pc-eval.log`):**
+- Reads saved full-res alpha PNGs from `tools/eval_portrait_real.py`; computes
+  structural metrics on a <=192 px proxy with 4-connected components.
+- Hard reject: empty mask or coverage <5%; coverage >85%; largest foreground
+  component <80% of foreground; bbox fill (foreground/bbox area) <35%.
+- Soft warnings (not blocking): enclosed background holes >3% of foreground;
+  coverage >70%.
+- 7/7 synthetic self-tests pass.
+- On 15 saved masks (5 real stills x 3 models): 10 accepted (3 with warnings),
+  5 rejected, matching the earlier visual-review classification 15/15.
+  Rejected: boy_helmet MediaPipe empty mask; movie MODNet fp16 (coverage 3.5%,
+  largest 0.606, fill 0.064); movie MODNet quantized (largest 0.769, fill
+  0.237); boy_helmet MODNet fp16 (largest 0.531, fill 0.168); boy_helmet MODNet
+  quantized (largest 0.485, fill 0.119). Accepted with warnings: audrey
+  quantized (holes 5.3% — may be a genuine arm/hair gap), singer MODNet fp16
+  (holes 4.3% — dress holes remain, quality miss), singer quantized (coverage
+  75% — preview still poor, background leftovers).
+
+**Decision:**
+- Treat the structural guardrail as a **safety net** (block catastrophic masks
+  and show "no subject found"), **not a quality guarantee**. Semantic failures
+  (holes inside a subject, background leftovers) can still pass.
+- Future Tier 2 module still needs: default OFF, manual toggle + strength,
+  visible preview, warnings surfaced to the user ("check mask edges"), real
+  Nikon portrait validation (glasses, groups, full-body, hair), S25 Ultra
+  timing, and model choice. Thresholds are draft from 5 stills only. Portrait
+  blur remains evaluation-only; not approved for app.
+- No Phase 2+ / Tier 2 app work; Phase 1 device proof + NAFNet on-device
+  benchmark remain the gate.
+
+**Recorded:** `NikonAIStudio-staging/docs/SCOPE-ADDITIONS-RESEARCH.md` §4, §6;
+`NikonAIStudio-staging/models/README.md`; `docs/ROADMAP.md`; `docs/STATUS.md`.
+
+**Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), more
+real Nikon portraits are available to tune thresholds, or a better
+matting/person-detection model is evaluated.

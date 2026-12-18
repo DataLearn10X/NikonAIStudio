@@ -25,7 +25,7 @@ model passing review (see "Phase 2 gate" below).
 | Phase 3 | Not started | Rule-based Director, scene classification, clipping/noise/sharpness, skin-tone protection, highlight/shadow recovery, recommendations + override |
 | Phase 4 | Not started | 5 presets, batch editing, advanced export, AI 2x upscale (≤ 12 MP, ≤ 60 s), experimental 4x; staging PC eval of Real-ESRGAN done |
 | Phase 5 | Not started | 30-photo Nikon Z50 II test set (0/30), Samsung comparison, airplane-mode test, battery/thermal/memory tests, final signed release, rollback docs |
-| User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes → neither safe without guardrails. AI 2x: Real-ESRGAN PC eval done. People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB); real-photo tests show only small/simple objects work and full-res ROI + paste-back prototype with draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier verdicts (6 accepted, 4 rejected; 1.42–1.61 s/crop PC; outside-ROI untouched, feather halo max 2 u8) → still only a "small object cleanup" candidate, scope decision needed. Gentle skin smoothing, lens finishing, JPEG artifact reduction not started — see `docs/ROADMAP.md` |
+| User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes; mask-sanity guardrail prototype 2026-12-18 (reject empty/<5%, >85%, fragmented largest <80% or bbox fill <35%; warn holes/>70%): 7/7 self-tests, 15/15 expected decisions on 15 masks (10 accepted, 3 warnings, 5 catastrophic rejected) — structural safety only, not quality; preview/toggle/default OFF still required. AI 2x: Real-ESRGAN PC eval done. People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB); real-photo tests show only small/simple objects work and full-res ROI + paste-back prototype with draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier verdicts (6 accepted, 4 rejected; 1.42–1.61 s/crop PC; outside-ROI untouched, feather halo max 2 u8) → still only a "small object cleanup" candidate, scope decision needed. Gentle skin smoothing, lens finishing, JPEG artifact reduction not started — see `docs/ROADMAP.md` |
 
 **Blocked right now:** Galaxy S25 Ultra is not connected (`adb devices` empty on
 2026-12-17 and 2026-12-18), so no phone evidence can be collected yet.
@@ -319,6 +319,27 @@ OOM, cancellable. Before implementation:
     coverage/bbox/centre → "no subject found"), default OFF, manual toggle +
     strength, visible preview, plus real Nikon portrait tests and S25 Ultra
     timing. No new dependency, no app change.
+  - Portrait blur mask-sanity guardrail prototype (2026-12-18:
+    `tools/eval_portrait_guardrail.py`, `logs/portrait-guardrail-pc-eval.json`,
+    log `logs/portrait-guardrail-pc-eval.log`; reads saved full-res alphas,
+    192 px proxy, 4-connected components; staging only, no app change): hard
+    rejects for empty mask or coverage <5%, coverage >85%, largest foreground
+    component <80%, or bbox fill <35%; soft warnings for enclosed background
+    holes >3% of foreground and coverage >70%. 7/7 synthetic self-tests pass.
+    On 15 saved masks (5 stills × 3 models): **10 accepted (3 warnings), 5
+    rejected**, matching the earlier visual-review classification 15/15:
+    blocked the boy_helmet MediaPipe empty mask and the 4 fragmented MODNet
+    masks (movie fp16/quantized, boy_helmet fp16/quantized); accepted MediaPipe
+    on obama/audrey/movie/singer, MODNet fp16 on obama/audrey/singer (holes
+    warning), quantized on obama/audrey (holes warning)/singer (coverage
+    warning). Limitations: structural checks cannot catch semantic errors —
+    singer/MODNet fp16 passes with a holes warning despite dress holes; singer
+    quantized passes with a high-coverage warning despite a poor preview;
+    audrey quantized's 5.3% hole warning may be a genuine arm/hair gap.
+    Guardrail = safety net, not a quality guarantee; visible preview + manual
+    toggle + default OFF still required; thresholds are draft from 5 stills;
+    real Nikon portraits (glasses, group, full-body) + S25 Ultra timing still
+    pending. Not approved for app.
   - People/Object Remover staged compact candidate: `Carve/LaMa-ONNX` 208 MB
     and `opencv/inpainting_lama` 92.6 MB still do not fit the 150 MB APK cap.
     **MI-GAN 512 pipeline** (`techycoder/migan-inpainting` mirror of

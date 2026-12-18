@@ -866,3 +866,61 @@ metadata tag, original never overwritten, offline, hard budgets).
 **Revisit if:** MI-GAN performs poorly on real photos, the release APK with
 ORT + NAFNet + MI-GAN (+ optional portrait model) approaches the 150 MB cap,
 or on-device benchmarks fail the phase budgets.
+
+---
+
+## 2026-12-18 - Real-photo staging tests: MI-GAN limits and portrait-blur failures
+
+**Context:** Phone still absent (`adb devices` empty on 2026-12-18), so staging
+evaluation continued with local real photographs (RNI15 research stills, SCUNet
+`real9`, glfx lighthouse, NAFNet blurry street photo, public-domain Obama
+portrait). No app change; no new dependencies. These are visual smoke tests on
+a few photos, not benchmarks or quality claims.
+
+**MI-GAN real-photo results (`tools/eval_inpaint_real.py`,
+`logs/inpaint-real-pc-eval.json`, `logs/inpaint-real-*-panel.png`):**
+- PC CPU 4 threads: 1.22-1.82 s per crop; output outside the mask differs from
+  the input by mean <= 0.0025 u8 (max 4-14 u8) -> compositing only masked
+  pixels with a 1 px feather keeps the original outside the mask.
+- Small objects on simple backgrounds: facade statue on a beige wall removed
+  cleanly (7.6% hole); "MISSION" logo removed but black fabric/piping smeared
+  up close (5.0%); hand+mic replaced by a smeared hand-like blob, passable
+  only as a thumbnail (6.9%).
+- Large/complex objects: partial lighthouse mask produced a mangled
+  tower/rock; a full lighthouse mask still left a ghostly translucent tower +
+  lamp glow (16.4%); walking woman on the blurry street photo left a
+  translucent ghost/legs (8.4%); 192 px central hole on a mountain crop
+  smeared a rock-like patch (14.2%) while 32/64/128 px holes looked plausible.
+
+**Portrait-blur multi-portrait results (`tools/eval_portrait_real.py`,
+`logs/portrait-real-pc-eval.json`, `logs/portrait-real-contact-sheet.jpg`):**
+- MediaPipe square fp16: 3-12 ms PC, good on 3/5, but returned an **all-zero
+  mask** on a face-obscured helmet close-up (unguarded it blurs the whole
+  photo); missed some accessories.
+- MODNet fp16: ~0.4-0.7 s PC; failed one portrait (3.5% coverage) and left
+  holes in the singer's dress; quantized was inconsistent (movie 19%, singer
+  75% with holes).
+- Neither model is safe to ship without guardrails.
+
+**Decision:**
+- MI-GAN is **not** a reliable People/Object Remover; it is only a
+  small-object (<= ~5-8% of a 512² crop) cleanup candidate on simple/textured
+  backgrounds. Tier 3 stays evaluation-only and deferred to post-Phase 5;
+  before any app work, present the user with: (a) small-object cleanup tool
+  with size guardrail + preview + "AI-generated" tag, (b) separate optional
+  offline package for a stronger LaMa-class model (92-208 MB, needs explicit
+  approval), or (c) deferral. Generative guardrails unchanged.
+- Portrait background blur stays evaluation-only. A future Tier 2 module needs
+  mask sanity checks (empty/coverage/bbox/centre -> "no subject found"),
+  default OFF, manual toggle + strength, visible preview, real Nikon portrait
+  tests and S25 Ultra timing. Consider a face/person detector or better matting
+  model before release. No new runtime dependency (existing ORT).
+- Everything remains staging-only; Phase 1 device proof + NAFNet on-device
+  benchmark are still the gate.
+
+**Recorded:** `NikonAIStudio-staging/docs/SCOPE-ADDITIONS-RESEARCH.md` §4, §5b;
+`NikonAIStudio-staging/models/README.md`; `docs/ROADMAP.md`; `docs/STATUS.md`.
+
+**Revisit if:** phone connects (run Phase 1 proof + NAFNet benchmark first), a
+better compact portrait-matting or inpainting model is found, or the user
+chooses one of the Tier 3 scope options.

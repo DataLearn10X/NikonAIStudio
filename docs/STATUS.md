@@ -25,12 +25,12 @@ model passing review (see "Phase 2 gate" below).
 | Phase 3 | Not started | Rule-based Director, scene classification, clipping/noise/sharpness, skin-tone protection, highlight/shadow recovery, recommendations + override |
 | Phase 4 | Not started | 5 presets, batch editing, advanced export, AI 2x upscale (≤ 12 MP, ≤ 60 s), experimental 4x; staging PC eval of Real-ESRGAN done |
 | Phase 5 | Not started | 30-photo Nikon Z50 II test set (0/30), Samsung comparison, airplane-mode test, battery/thermal/memory tests, final signed release, rollback docs |
-| User-approved additions (2026-12-17) | Approved; staging models staged + smoke-tested (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified, PC smoke test done; AI 2x: Real-ESRGAN PC eval done; People/Object Remover: compact MI-GAN 28.08 MB (MIT) staged, fits APK math on paper (~118.3 MB), synthetic-hole smoke test passed (real-photo quality pending); gentle skin smoothing, lens finishing, JPEG artifact reduction not started — see `docs/ROADMAP.md` |
+| User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes → neither safe without guardrails. AI 2x: Real-ESRGAN PC eval done. People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB) but real-photo tests show only small/simple objects work; large objects/people leave ghosts → not a reliable people remover, scope decision needed. Gentle skin smoothing, lens finishing, JPEG artifact reduction not started — see `docs/ROADMAP.md` |
 
 **Blocked right now:** Galaxy S25 Ultra is not connected (`adb devices` empty on
-2026-12-17), so no phone evidence can be collected yet. Staging-only work
-continues meanwhile. Latest confirmed green CI: run `49989886371` (commit
-`35efc6b`, portrait + MI-GAN staging smoke-test docs).
+2026-12-17 and 2026-12-18), so no phone evidence can be collected yet.
+Staging-only work continues meanwhile. Latest confirmed green CI: run
+`49990123187` (commit `f831251`, docs-only CI record).
 
 ## Phase 1 Definition of Done checklist
 
@@ -307,6 +307,18 @@ OOM, cancellable. Before implementation:
     square vs MODNet masks IoU 0.984, MediaPipe fp32 = fp16 (1.0), MODNet
     fp32 = fp16 (1.0). Smoke test only — real Nikon portrait edge/hair/glasses
     quality + S25 Ultra timing still pending; not approved for app.
+  - Portrait blur multi-portrait test (2026-12-18: `tools/eval_portrait_real.py`,
+    `logs/portrait-real-pc-eval.json`, contact sheet
+    `logs/portrait-real-contact-sheet.jpg`; local real stills + Obama portrait):
+    MediaPipe square fp16 good on 3/5 (≈3–12 ms PC) but returned an **all-zero
+    mask** on a face-obscured helmet close-up (would blur the whole photo) and
+    missed accessories; MODNet fp16 (~0.4–0.7 s PC) failed one portrait (3.5%
+    coverage) and left holes in the singer's dress; MODNet quantized
+    inconsistent (movie 19%, singer 75% with holes). Neither is safe without
+    guardrails — a future Tier 2 module needs mask sanity checks (empty/
+    coverage/bbox/centre → "no subject found"), default OFF, manual toggle +
+    strength, visible preview, plus real Nikon portrait tests and S25 Ultra
+    timing. No new dependency, no app change.
   - People/Object Remover staged compact candidate: `Carve/LaMa-ONNX` 208 MB
     and `opencv/inpainting_lama` 92.6 MB still do not fit the 150 MB APK cap.
     **MI-GAN 512 pipeline** (`techycoder/migan-inpainting` mirror of
@@ -322,6 +334,22 @@ OOM, cancellable. Before implementation:
     evaluation-only: real-photo removal quality, full-res ROI design,
     on-device benchmark, and Generative Lab guardrails remain; deferred to
     post-Phase 5.
+  - MI-GAN real-photo tests (2026-12-18: `tools/eval_inpaint_real.py`,
+    `logs/inpaint-real-pc-eval.json`, previews `logs/inpaint-real-*-panel.png`,
+    contact sheet `logs/inpaint-real-contact-sheet.jpg`; local real reference
+    photos, hand-drawn masks, PC 4 threads, 1.2–1.8 s per crop): small objects
+    on simple backgrounds work (statue removed cleanly from beige wall; logo
+    text and mic largely removed but smeared/artifacted up close); **large or
+    complex objects fail** (lighthouse partial mask mangled; full tower+lamp
+    mask left a ghostly translucent tower + glow; walking woman left a
+    translucent ghost/legs; 192 px central hole on a mountain smeared a
+    rock-like blob). Outside-mask raw diff tiny (mean ≤0.0025 u8) → feasible to
+    composite only masked pixels with feather. **Verdict: MI-GAN is not a
+    reliable People/Object Remover (only small-object cleanup on simple
+    backgrounds).** Needs a scope decision later: small-object cleanup tool
+    with size guardrail + before/after preview, a separate optional offline
+    package for a stronger (LaMa-class, 92–208 MB) model, or deferral. No app
+    change.
   - Full note: `NikonAIStudio-staging\docs\SCOPE-ADDITIONS-RESEARCH.md`.
 
 ## Version pinning summary

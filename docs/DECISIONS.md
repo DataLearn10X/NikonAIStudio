@@ -1275,9 +1275,9 @@ no app change):**
   256×88, 192×88) and inference cost scales roughly with area; Android ORT
   dynamic-shape performance still needs on-device verification.
 - Still evaluation-only: constructed timing input (not a quality test), two
-  runs on a shared memory-constrained laptop, tile 512 at 12 MP not run,
-  48 MP JPEG export / MediaStore / thermal / cancellation unmeasured, no
-  app change.
+  runs on a shared memory-constrained laptop, tile 512 at 12 MP not run in this
+  entry (measured separately below), 48 MP JPEG export / MediaStore / thermal /
+  cancellation unmeasured, no app change.
 
 **Recorded:** `NikonAIStudio-staging/docs/REALESRGAN-2X-PIPELINE.md`
 §4/§5a/§5c/§5d/§6; `SCOPE-ADDITIONS-RESEARCH.md` §3/§6; `models/README.md`;
@@ -1286,3 +1286,38 @@ no app change):**
 **Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), or
 when starting Phase 4 / benchmarking 2x on the S25 Ultra (include tile 512 and
 48 MP export timing).
+
+---
+
+## 2026-12-19 — Measured tile-512 12 MP aligned-edge streaming 2x PC run (staging only)
+
+**Context:** Follow-up to the tile-256 measured run above; tile-512 12 MP had
+been extrapolation-only (~343.3 s). Extended `tools/eval_upscale_full12.py`
+with `--tile 256|512`.
+
+- Tile 512, same lighthouse timing input 4000×3000 → 8000×6000 (48 MP): grid
+  9×7 = 63 tiles (48 full 512×512 + 8 512×120 + 6 160×512 + 1 160×120),
+  coverage assertion passed, sample mean 74.24. ORT 1.32.0 CPU EP 4 threads on
+  the same shared laptop.
+- **Wall 426.0 s** (7.1 min): inference 404.7 s, overhead 21.2 s, mean
+  6,423.7 ms/tile; peak working set 458.7 MiB, peak pagefile 1,116.7 MiB;
+  logical 12 MP buffers 304.6 MiB (vs 256.9 MiB tile 256).
+- First 21-tile block heavily contended (mean 11,001.1 ms, max 20,596.5 ms);
+  block 2 5,043.9 ms; block 3 3,226.1 ms (projects ~203 s for 63 tiles vs
+  ~284 s steady for 252 tile-256 tiles). Post-run 512² tile 4,785/4,601 ms.
+- Earlier 343.3 s extrapolation vs measured: +24.1%; 426.0 s is ~7× over the
+  60 s budget. Data: `logs/upscale-full12-tile512-pc-eval.json` + `.log`,
+  previews `logs/upscale-full12-aligned512-{preview,detail}.jpg`.
+
+**Decision:** keep **tile 256 as the provisional default**; tile 512 stays a
+benchmark candidate only if the S25 Ultra memory headroom allows (PC peak
+working set 458.7 MiB exceeds the ~400 MB app peak target before Android/UI
+overhead). No app change; PC results remain 5–10× over budget and the
+on-device benchmark is still the gate.
+
+**Recorded:** `NikonAIStudio-staging/docs/REALESRGAN-2X-PIPELINE.md`;
+`SCOPE-ADDITIONS-RESEARCH.md`; `models/README.md`; `docs/STATUS.md`;
+`docs/ROADMAP.md`.
+
+**Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), or when
+benchmarking 2x on the S25 Ultra (tile 256/512, `VmHWM`, thermal, 48 MP export).

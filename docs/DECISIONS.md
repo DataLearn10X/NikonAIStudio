@@ -1171,3 +1171,63 @@ sheet `logs/upscale-real-contact-sheet.jpg`, per-image
 
 **Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), or
 when starting Phase 4 / testing real Nikon 2x quality and edge handling.
+
+---
+
+## 2026-12-19 - Streaming 2x aligned partial edge-tile variant (staging only)
+
+**Context:** The 2026-12-18 real-photo seam test (`eval_upscale_real.py`) showed
+interior pixels bit-identical but all largest tiled-vs-full differences in the
+right/bottom 64 px band where the last tile/column/row was replicate-padded.
+Prototype an edge-tile variant that keeps the same uniform grid and 32 px
+overlap but runs the edge tile as the valid partial rectangle only (no
+padding, dynamic H/W), so the image-edge boundary matches full-image
+inference.
+
+**Prototype (`NikonAIStudio-staging/tools/eval_upscale_real_edge.py`,
+`logs/upscale-edge-pc-eval.json`, `logs/upscale-edge-pc-eval.log`, contact
+sheet `logs/upscale-edge-contact-sheet.jpg`, per-image
+`logs/upscale-edge-<name>-{corner,aligned-hotspot,aligned256}.jpg` +
+`-aligned-diff-x16.png`; staging only, no app change):**
+- Same 5 non-Nikon stills and tile 256 (tile 512 on the Obama crop); ORT
+  1.32.0 CPU EP 4 threads, model load 144.0 ms. Planner self-tests 17/17;
+  fake 4x-nearest exactness 10/10 (200×300, 300×513, 389×517, 375×500,
+  480×700, 256×256, 257×257, 240×100, 100×500, 768×1024; maxdiff 0).
+- Aligned vs full-image reference (tile 256): PSNR **57.235–67.907 dB** (was
+  37.287–63.669), SSIM **0.99960–0.99990**, mean abs diff **0.010–0.086 u8**,
+  **max 2–9 u8** (was 12–181), inner zone still bit-identical (0 diff),
+  seam bands mean **0.15–0.80 u8** (Flowers 1.31 → 0.80), edge band mean
+  **0.005–0.197 u8** with **0 pixels >10 u8 on all five** (replicate-pad was
+  up to 16.4%). No pixels >10 u8 anywhere on the aligned tile-256 runs.
+- Tile 512 Obama crop: **71.091 dB / SSIM 0.99993 / mean 0.005 / max 2 /
+  edge mean 0.006 u8 / 0% >10** (replicate 61.003 dB / max 69 / edge 0.511 /
+  0.06%); 4 of 6 tiles partial, 19.5 s vs 36.6 s replicate.
+- Partial edge tiles are smaller, so PC runtime improved on these small
+  images: tile 256 23.6/7.6/4.3/3.6/5.7 s vs 34.8/7.8/7.0/5.3/8.1 s;
+  tile 512 19.5 s vs 36.6 s. 12 MP extrapolation remains ~5.4–5.7 min
+  (edge-tile area is a small share of 12 MP) and on-device timing is
+  unmeasured.
+- Corner/hotspot diff ×16 panels: replicate edge band visibly bright,
+  aligned almost black; full-frame contact sheet shows no obvious artifacts.
+  Texture note unchanged: the model still smooths noisy flower grain
+  (aligned tile-256 Laplacian 93.99 vs bilinear 847.25; not a quality claim).
+
+**Decision:**
+- Use **aligned partial edge tiles (no replicate padding)** as the preferred
+  edge-handling design for the next streaming 2x prototype/app design; keep
+  tile 256 provisional, 32 px overlap, cosine feather, fixed 64 px output
+  carries. Replicate padding is retained only as the first-prototype
+  comparison and is rejected for edge-tile handling.
+- Still evaluation-only: PC, five non-Nikon stills, no ground truth; before
+  Phase 4 app work need real Nikon JPEG quality review, Android ORT
+  dynamic-shape edge-tile verification (small rectangles), S25 Ultra
+  12 MP ≤ 60 s benchmark, 48 MP export/time/thermal and APK size checks.
+  No `app/` change, no new dependency.
+
+**Recorded:** `NikonAIStudio-staging/docs/REALESRGAN-2X-PIPELINE.md` §2/§5c/§6;
+`SCOPE-ADDITIONS-RESEARCH.md` §3/§6; `models/README.md`; `docs/ROADMAP.md`;
+`docs/STATUS.md`.
+
+**Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), or
+when starting Phase 4 / testing real Nikon 2x quality and Android dynamic
+shapes.

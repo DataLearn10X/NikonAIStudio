@@ -23,14 +23,14 @@ model passing review (see "Phase 2 gate" below).
 | Phase 1 | Code + signed `v0.2.0` done; **device proof 0/15** | `docs/PHASE-1-TESTING.md` steps 1–15 on the S25 Ultra (Airplane mode) |
 | Phase 2 | **0% in `app/`**; staging prep complete | Gate: Phase 1 device evidence + S25 Ultra NAFNet 12 MP ≤ 30 s benchmark. Then ORT 1.32.0 + FP16 NAFNet tiled denoise, cancellable, quality delta |
 | Phase 3 | Not started | Rule-based Director, scene classification, clipping/noise/sharpness, skin-tone protection, highlight/shadow recovery, recommendations + override |
-| Phase 4 | Not started | 5 presets, batch editing, advanced export, AI 2x upscale (≤ 12 MP, ≤ 60 s), experimental 4x; staging PC eval of Real-ESRGAN + streaming tile/strip 2x prototype (2026-12-18: synthetic tile-256 PSNR 63.3 dB vs full-image ref; 5-still real-photo seam test interior bit-identical; aligned partial edge-tile variant removes replicate-pad edge error: max diff 2–9 u8 vs 12–181, edge >10 u8 0% on all 5, PSNR 57.2–67.9 dB, faster on small images; model smooths noisy flower grain; 12 MP PC extrapolation ~323.6 s vs 60 s budget, 256.9 MiB logical buffers - on-device unproven) |
+| Phase 4 | Not started | 5 presets, batch editing, advanced export, AI 2x upscale (≤ 12 MP, ≤ 60 s), experimental 4x; staging PC eval of Real-ESRGAN + streaming tile/strip 2x prototype (2026-12-18: synthetic tile-256 PSNR 63.3 dB vs full-image ref; 5-still real-photo seam test interior bit-identical; aligned partial edge-tile variant removes replicate-pad edge error: max diff 2–9 u8 vs 12–181, edge >10 u8 0% on all 5, PSNR 57.2–67.9 dB, faster on small images; model smooths noisy flower grain; 12 MP PC tile-256 **measured** 349.0 s / 629.4 s vs earlier 323.6 s extrapolation and 60 s budget, 256.9 MiB logical buffers - on-device unproven) |
 | Phase 5 | Not started | 30-photo Nikon Z50 II test set (0/30), Samsung comparison, airplane-mode test, battery/thermal/memory tests, final signed release, rollback docs |
-| User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes; mask-sanity guardrail prototype 2026-12-18 (reject empty/<5%, >85%, fragmented largest <80% or bbox fill <35%; warn holes/>70%): 7/7 self-tests, 15/15 expected decisions on 15 masks (10 accepted, 3 warnings, 5 catastrophic rejected) — structural safety only, not quality; preview/toggle/default OFF still required. AI 2x: Real-ESRGAN PC eval + streaming tile/strip prototype + real-photo seam test + aligned partial edge-tile variant 2026-12-18 (tile 256 provisional, 32 px overlap, cosine feather blend, fixed carries; 17/17 planner self-tests; synthetic 1024x768→2048x1536 PSNR 63.305 dB vs full-image ref, mean diff 0.027 u8; 5 real stills vs full-image ref 37.29–63.67 dB with replicate-pad edge tiles, interior bit-identical; aligned partial edge tiles (no padding, dynamic H/W) improve to 57.24–67.91 dB / max 2–9 u8 / 0 edge pixels >10 u8 on all 5, seams 0.15–0.80 u8, and run faster on small images; logical 12 MP→48 MP buffers 256.9 MiB; PC 12 MP extrapolation ~323.6 s vs 60 s budget; PC only, no ground truth, on-device + real Nikon photos pending). People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB); real-photo tests show only small/simple objects work and full-res ROI + paste-back prototype with draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier verdicts (6 accepted, 4 rejected; 1.42–1.61 s/crop PC; outside-ROI untouched, feather halo max 2 u8) → still only a "small object cleanup" candidate, scope decision needed. Gentle skin smoothing, lens finishing, JPEG artifact reduction not started — see `docs/ROADMAP.md` |
+| User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes; mask-sanity guardrail prototype 2026-12-18 (reject empty/<5%, >85%, fragmented largest <80% or bbox fill <35%; warn holes/>70%): 7/7 self-tests, 15/15 expected decisions on 15 masks (10 accepted, 3 warnings, 5 catastrophic rejected) — structural safety only, not quality; preview/toggle/default OFF still required. AI 2x: Real-ESRGAN PC eval + streaming tile/strip prototype + real-photo seam test + aligned partial edge-tile variant 2026-12-18 (tile 256 provisional, 32 px overlap, cosine feather blend, fixed carries; 17/17 planner self-tests; synthetic 1024x768→2048x1536 PSNR 63.305 dB vs full-image ref, mean diff 0.027 u8; 5 real stills vs full-image ref 37.29–63.67 dB with replicate-pad edge tiles, interior bit-identical; aligned partial edge tiles (no padding, dynamic H/W) improve to 57.24–67.91 dB / max 2–9 u8 / 0 edge pixels >10 u8 on all 5, seams 0.15–0.80 u8, and run faster on small images; logical 12 MP→48 MP buffers 256.9 MiB; PC 12 MP tile-256 measured runs 349.0 s (5.8 min) / 629.4 s (10.5 min) vs earlier 323.6 s extrapolation and 60 s budget; PC only, no ground truth, on-device + real Nikon photos pending). People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB); real-photo tests show only small/simple objects work and full-res ROI + paste-back prototype with draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier verdicts (6 accepted, 4 rejected; 1.42–1.61 s/crop PC; outside-ROI untouched, feather halo max 2 u8) → still only a "small object cleanup" candidate, scope decision needed. Gentle skin smoothing, lens finishing, JPEG artifact reduction not started — see `docs/ROADMAP.md` |
 
 **Blocked right now:** Galaxy S25 Ultra is not connected (`adb devices` empty on
-2026-12-17 and 2026-12-18), so no phone evidence can be collected yet.
+2026-12-17, 2026-12-18 and 2026-12-19), so no phone evidence can be collected yet.
 Staging-only work continues meanwhile. Latest confirmed green CI: run
-`50469096334` (commit `50e9972`, aligned partial edge-tile 2x seam test docs).
+`50469369045` (commit `147df91`, CI record docs).
 
 ## Phase 1 Definition of Done checklist
 
@@ -311,7 +311,8 @@ OOM, cancellable. Before implementation:
     0.99982. Logical 12 MP input → 48 MP output buffers 256.9 MiB (tile 256,
     output bitmap 183.1 MiB) / 304.6 MiB (tile 512), excluding ORT overhead.
     PC 12 MP extrapolation ~323.6 s (tile 256) / ~343.3 s (tile 512), far
-    over the 60 s budget. Synthetic PC only - not on-device speed or
+    over the 60 s budget; later measured 12 MP tile-256 PC runs 349.0 s /
+    629.4 s (next bullets). Synthetic PC only - not on-device speed or
     real-photo quality; S25 Ultra benchmark (tile 256/512, default EP vs
     XNNPACK), real Nikon photo seam tests, 48 MP export/opt-in flow and APK
     size check pending. Evaluation-only; no app integration before Phase 3 DoD +
@@ -364,12 +365,36 @@ OOM, cancellable. Before implementation:
     0.99993 / max 2 / edge 0.006 u8 / 0% >10 (replicate 61.003 dB / max 69 /
     0.51 u8 / 0.06%). Partial edge tiles are smaller → faster on these small
     images (tile 256 4.3–23.6 s vs 5.3–34.8 s; tile 512 19.5 s vs 36.6 s);
-    12 MP PC extrapolation still ~5.4–5.7 min and unmeasured on device.
+    12 MP PC run measured below (349.0 s / 629.4 s); on-device unmeasured.
     Corner/hotspot diff ×16: replicate edge band visibly bright, aligned
     almost black. Limits: PC 4 threads, 5 non-Nikon stills, no ground truth;
     Android ORT dynamic-shape edge tiles, real Nikon JPEGs, S25 Ultra timing
     and 48 MP export pending. Design: staging
     `docs/REALESRGAN-2X-PIPELINE.md` §5c.
+  - Streaming 2x measured 12 MP PC run (2026-12-19:
+    `tools/eval_upscale_full12.py`, `logs/upscale-full12-pc-eval.json` +
+    `-run1.json`, logs `...log`/`-run1.log`, previews
+    `logs/upscale-full12-aligned256-{preview,detail}.jpg`; staging only, no
+    app change): lighthouse timing input fit to 4000×3000 → 8000×6000×3 u8
+    (144,000,000 B, 48 MP), tile-256 aligned edge grid 18×14 = 252 tiles
+    (221 full 256×256 + 13 192×256 + 17 256×88 + 1 192×88), coverage
+    assertion passed (every pixel written once), ORT 1.32.0 CPU EP 4
+    threads on shared 4-core i5-10300H laptop (Power saver, other apps
+    active). **Run 2: 349.0 s** (5.8 min; inference 335.3 s, overhead 13.7 s,
+    mean 1,330.6 ms/tile; peak working set 329.6 MiB, peak pagefile
+    670.1 MiB): first ~30 tiles hit background contention (25 tiles >2 s,
+    max 7,459.8 ms), blocks 2–6 steady 1,013–1,234 ms/tile (mean 1,125 ms →
+    ~5.0 min projected without transient); post-run 256² tile 1,178/1,183 ms.
+    By shape (run 2): 256² median 1,193.7 ms, 192×256 mean 847.0, 256×88
+    median 317.2, 192×88 241.5 → dynamic partial shapes work on ORT CPU EP
+    and cost roughly with area. **Run 1: 629.4 s** (10.5 min; mean
+    2,346.9 ms/tile; peak working set 297.8 MiB, pagefile 669.0 MiB) under
+    sustained contention. Old 323.6 s extrapolation vs measured: run 2
+    +7.8%, run 1 +94.5%, variance up to ~1.8×; all PC results ~5–10× over
+    the 60 s budget. Logical 12 MP buffers unchanged 256.9 MiB. Single
+    constructed timing input, tile 512 at 12 MP not run, on-device
+    timing/memory/thermal/48 MP export pending — evaluation-only. Design:
+    `docs/REALESRGAN-2X-PIPELINE.md` §5d.
   - Portrait blur staged + PC smoke test (`tools/stage_scope_models.py`,
     `tools/eval_portrait_models.py`, `logs/portrait-models-pc-smoke.json`):
     MediaPipe selfie segmentation ONNX (Apache-2.0, 0.25–0.46 MB, 3.5–6.4 ms

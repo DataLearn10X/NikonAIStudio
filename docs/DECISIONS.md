@@ -1231,3 +1231,58 @@ sheet `logs/upscale-edge-contact-sheet.jpg`, per-image
 **Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), or
 when starting Phase 4 / testing real Nikon 2x quality and Android dynamic
 shapes.
+
+---
+
+## 2026-12-19 - Measured 12 MP aligned-edge streaming 2x PC run (staging only)
+
+**Context:** All previous 12 MP 2x timings were extrapolations from small runs
+(323.6 s tile 256 / 343.3 s tile 512). Run the aligned partial edge-tile
+pipeline on an actual 4000×3000 input → 8000×6000 output on this PC to replace
+the extrapolation and sanity-check the full-size streaming path.
+
+**Prototype (`NikonAIStudio-staging/tools/eval_upscale_full12.py`, data
+`logs/upscale-full12-pc-eval.json` + `-run1.json`, logs `.log` / `-run1.log`,
+previews `logs/upscale-full12-aligned256-{preview,detail}.jpg`; staging only,
+no app change):**
+- lighthouse timing input fit to 4000×3000; tile-256 aligned edge grid
+  18×14 = 252 tiles (221 full 256×256 + 13 192×256 + 17 256×88 + 1 192×88);
+  output 8000×6000×3 uint8 144,000,000 B; coverage assertion passed; sample
+  mean 74.24, not blank. ORT 1.32.0 CPU EP 4 threads; shared 4-core
+  i5-10300H laptop (7.8 GB RAM, Windows Power saver, other apps active).
+- **Run 2: 349.0 s** (5.8 min; inference 335.3 s, overhead 13.7 s, mean
+  1,330.6 ms/tile; peak working set 329.6 MiB, peak pagefile 670.1 MiB).
+  First ~30 tiles hit background contention (25 tiles >2 s, max 7,459.8 ms);
+  blocks 2–6 steady 1,013–1,234 ms/tile (mean 1,125.0 ms → ~5.0 min projected
+  for 252 tiles without the transient). Post-run 256² tile 1,178/1,183 ms.
+  By shape (run 2): 256² median 1,193.7 ms; 192×256 mean 847.0 ms; 256×88
+  median 317.2 ms; 192×88 241.5 ms.
+- **Run 1: 629.4 s** (10.5 min; inference 591.4 s, overhead 37.8 s, mean
+  2,346.9 ms/tile; peak working set 297.8 MiB, pagefile 669.0 MiB) under
+  sustained background contention.
+- Old 323.6 s extrapolation vs measured: run 2 +7.8%, run 1 +94.5%; run-to-run
+  variance up to ~1.8×. All observed PC results (and the ~5 min steady
+  projection) are ~5–10× over the 60 s budget; logical 12 MP buffers unchanged
+  at 256.9 MiB.
+
+**Decision:**
+- Replace the "12 MP PC extrapolation ~5.4–5.7 min" wording with the measured
+  range: **349.0 s / 629.4 s (5.8 / 10.5 min; steady blocks ~5.0 min
+  projected)** for tile-256 aligned-edge streaming on this PC; still far over
+  the 60 s budget. Do not integrate or claim the 2x feature from PC numbers;
+  the S25 Ultra on-device benchmark remains the gate.
+- ORT 1.32.0 CPU EP accepts the dynamic partial edge-tile shapes (192×256,
+  256×88, 192×88) and inference cost scales roughly with area; Android ORT
+  dynamic-shape performance still needs on-device verification.
+- Still evaluation-only: constructed timing input (not a quality test), two
+  runs on a shared memory-constrained laptop, tile 512 at 12 MP not run,
+  48 MP JPEG export / MediaStore / thermal / cancellation unmeasured, no
+  app change.
+
+**Recorded:** `NikonAIStudio-staging/docs/REALESRGAN-2X-PIPELINE.md`
+§4/§5a/§5c/§5d/§6; `SCOPE-ADDITIONS-RESEARCH.md` §3/§6; `models/README.md`;
+`docs/STATUS.md`; `docs/ROADMAP.md`.
+
+**Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), or
+when starting Phase 4 / benchmarking 2x on the S25 Ultra (include tile 512 and
+48 MP export timing).

@@ -30,7 +30,7 @@ model passing review (see "Phase 2 gate" below).
 **Blocked right now:** Galaxy S25 Ultra is not connected (`adb devices` empty on
 2026-12-17 and 2026-12-18), so no phone evidence can be collected yet.
 Staging-only work continues meanwhile. Latest confirmed green CI: run
-`50251917023` (commit `691f638`, streaming 2x real-photo seam test docs).
+`50469096334` (commit `50e9972`, aligned partial edge-tile 2x seam test docs).
 
 ## Phase 1 Definition of Done checklist
 

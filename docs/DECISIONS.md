@@ -1321,3 +1321,38 @@ on-device benchmark is still the gate.
 
 **Revisit if:** phone connects (Phase 1 proof + NAFNet benchmark first), or when
 benchmarking 2x on the S25 Ultra (tile 256/512, `VmHWM`, thermal, 48 MP export).
+
+---
+
+## 2026-12-20 — Tier 3 scoped to guardrailed MI-GAN "Small Object Cleanup"
+
+**Context:** The user was presented with the three Tier 3 options from the
+MI-GAN evaluation (which showed MI-GAN fails on people and large/complex
+objects). On 2026-12-20 the user chose **option (a)**.
+
+**Decision:**
+- Tier 3 generative removal is scoped strictly as a **"Small Object Cleanup"**
+  tool, built on MI-GAN (28.08 MB, MIT, ORT-loadable), inside a separate
+  post-Phase 5 **"Generative Lab"** — explicitly **not** a people remover.
+  Large/complex objects and people are out of scope for this tool.
+- No separate optional offline LaMa-class package now (option b not chosen).
+- Mandatory guardrails stay: separate code package and UI, default OFF,
+  explicit per-action opt-in with before/after preview at ROI scale (one small
+  object per 512×512 ROI; draft limits mask area ≤8% of the ROI and bbox side
+  ≤224 px), "AI-generated" label + metadata tag on export, original file never
+  overwritten, offline only, ≤150 MB APK / memory / thermal budgets.
+- Still evaluation-only and post-Phase 5: no `app/` work now; Phase 2 gates
+  (Phase 1 device proof + NAFNet on-device benchmark) and Phase 4 gates come
+  first. Pending before any integration: S25 Ultra benchmark, real release-APK
+  size check (ORT + NAFNet + MI-GAN ~118 MB on paper), real validation set.
+- Quality claim limit: PC tests cover 10 hand-made masks on a handful of
+  non-Nikon photos; guardrail thresholds are draft and structural only. Do not
+  market this as general object or people removal.
+
+**Recorded:** `docs/ROADMAP.md` (Tier 3 row + priority 7), `docs/STATUS.md`;
+`NikonAIStudio-staging/docs/SCOPE-ADDITIONS-RESEARCH.md` §5/§6;
+`NikonAIStudio-staging/models/README.md`.
+
+**Revisit if:** the user later needs real people/large-object removal (then
+evaluate a separate optional offline LaMa-class package), or when Phase 5 /
+post-Phase 5 work begins and on-device benchmarks are available.

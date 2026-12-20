@@ -54,7 +54,7 @@ post-Phase 5 **Generative Lab**, never in front of the current gates.
 
 | Feature | Planned phase | Staging status (2026-12-17) | Notes |
 |---|---|---|---|
-| People / Object Remover (inpainting with user mask brush) | Post-Phase 5, separate "Generative Lab" | LaMa 92.6–208 MB does not fit. Compact candidate staged: **MI-GAN 512 pipeline** (`techycoder/migan-inpainting` mirror of `andraniksargsyan/migan`; upstream `Picsart-AI-Research/MI-GAN` MIT, code + weights licenses verified) 28,079,181 B, ORT-loadable (uint8 image + mask → uint8 result, dynamic H/W, ~1.4 s/512² PC). Release harness + MI-GAN = 118.3 MB vs 150 MB cap on paper. Synthetic 96² checker-hole test 6.35→19.37 dB / 5.83→21.40 dB (outside mask ≤4 u8) — smoke only. DeepFill v2 rejected (ORT load fails). **Real-photo tests 2026-12-18 (`logs/inpaint-real-pc-eval.json`): 1.2–1.8 s/crop PC; small objects on simple backgrounds OK (wall statue clean; logo/mic smeared up close); large/complex objects fail (lighthouse + walking woman left ghosts; 192 px hole smeared) → not a reliable people remover** | Evaluation-only, not approved. Needs a scope decision: small-object cleanup tool with size guardrail, separate optional offline package for a stronger LaMa-class model (92–208 MB), or deferral. **Full-res ROI + paste-back prototype 2026-12-18 (`logs/inpaint-roi-pc-eval.json`): 1.42–1.61 s/crop PC; draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier visual verdicts (6 accepted, 4 rejected); outside ROI byte-identical, feather halo max 2 u8; only a small-object cleanup candidate, 10 hand-made masks not a validation set.** S25 Ultra benchmark and real release-APK size check pending. Guardrails below are mandatory |
+| Small Object Cleanup (MI-GAN inpainting with user mask brush; scope decided 2026-12-20) | Post-Phase 5, separate "Generative Lab" | LaMa 92.6–208 MB does not fit. Compact candidate staged: **MI-GAN 512 pipeline** (`techycoder/migan-inpainting` mirror of `andraniksargsyan/migan`; upstream `Picsart-AI-Research/MI-GAN` MIT, code + weights licenses verified) 28,079,181 B, ORT-loadable (uint8 image + mask → uint8 result, dynamic H/W, ~1.4 s/512² PC). Release harness + MI-GAN = 118.3 MB vs 150 MB cap on paper. Synthetic 96² checker-hole test 6.35→19.37 dB / 5.83→21.40 dB (outside mask ≤4 u8) — smoke only. DeepFill v2 rejected (ORT load fails). **Real-photo tests 2026-12-18 (`logs/inpaint-real-pc-eval.json`): 1.2–1.8 s/crop PC; small objects on simple backgrounds OK (wall statue clean; logo/mic smeared up close); large/complex objects fail (lighthouse + walking woman left ghosts; 192 px hole smeared) → not a reliable people remover** | **User scope decision 2026-12-20: option (a) — scoped strictly as a guardrailed "Small Object Cleanup" tool, NOT a people remover; no LaMa-class package now; deferral to post-Phase 5 Generative Lab.** Evaluation-only, not approved for `app/`. **Full-res ROI + paste-back prototype 2026-12-18 (`logs/inpaint-roi-pc-eval.json`): 1.42–1.61 s/crop PC; draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier visual verdicts (6 accepted, 4 rejected); outside ROI byte-identical, feather halo max 2 u8; only a small-object cleanup candidate, 10 hand-made masks not a validation set.** S25 Ultra benchmark and real release-APK size check pending. Guardrails below are mandatory |
 | Sky replacement / generative expand | Not requested explicitly; same guardrails if requested later | — | Master prompt lists these as out-of-scope unless explicitly approved |
 
 **Generative guardrails (master prompt §7 and §16 rules 8, 20):**
@@ -85,13 +85,16 @@ post-Phase 5 **Generative Lab**, never in front of the current gates.
 5. Tier 2 optional AI Portrait Background Blur (after real-portrait validation).
 6. Phase 5: 30-photo test set, Samsung comparison, battery/thermal/memory,
    final signed release, rollback docs.
-7. Post-Phase 5: Generative Lab (People/Object Remover) — MI-GAN (28 MB, MIT,
-   fits APK math on paper) passed only small/simple real-photo tests and failed
-   large objects/people (ghosts); full-res ROI + paste-back prototype and draft
-   size guardrails work on PC but it is at best a "small object cleanup" tool
-   (10 hand-made masks only). Needs a scope decision (small-object cleanup
-   only, separate optional offline package for a stronger model, or defer)
-   before any app work.
+7. Post-Phase 5: Generative Lab — **Small Object Cleanup** only (user scope
+   decision 2026-12-20): MI-GAN (28 MB, MIT, fits APK math on paper) with
+   mandatory guardrails (one small object per 512×512 ROI, ≤8% mask area,
+   bbox side ≤224 px, default OFF, explicit opt-in per action, "AI-generated"
+   label + metadata tag, original untouched, offline, separate code/UI).
+   It passed only small/simple real-photo tests and failed large
+   objects/people; it is explicitly NOT a people remover, and the separate
+   LaMa-class offline package option was not chosen. Still evaluation-only /
+   post-Phase 5; real-device benchmark, release-APK size check and real
+   validation set pending before any app work.
 
 ## 4. Hard budgets (unchanged, master prompt §5)
 

@@ -1359,3 +1359,66 @@ UX, export metadata, 12-item device benchmark checklist, JVM test plan);
 **Revisit if:** the user later needs real people/large-object removal (then
 evaluate a separate optional offline LaMa-class package), or when Phase 5 /
 post-Phase 5 work begins and on-device benchmarks are available.
+
+---
+
+## 2026-12-20 — Staging benchmark harness v0.2.0 extended: MI-GAN ROI mode + Real-ESRGAN 2x tile screen
+
+**Context:** The S25 Ultra is still absent (Phase 1/Phase 2 device evidence
+blocked). The staged benchmark harness (v0.1.0, NAFNet only) was extended so
+one future phone session collects all three on-device benchmarks instead of
+three separate builds/sessions. Staging only; no `app/` change.
+
+**Decision:**
+- Keep one harness app (logcat tag `NAFBench`, existing NAFNet root JSON keys
+  `configs` / `fullGrid` unchanged), add sections `migan` and `upscale2x`; each
+  section has its own try/catch (`SECTION-ERROR ...`), partial results are
+  written to `bench-results.json` after every section, runner timeout raised
+  to 25 min, harness version `0.2.0-bench` (versionCode 2).
+- **MI-GAN ROI mode** (evaluation only, post-Phase 5 "Small Object Cleanup"
+  scope): port the draft guardrail/ROI planner to pure Java (`PlannerCore`,
+  no Android/JSON deps) so the exact same class is JVM-tested on the PC and
+  run on the phone. On device: 6 self-tests + 10 fixed PC guardrail cases
+  (mask geometry only, plan-only) + 12 MP plan timing; 512² uint8 inference
+  timings (1 warm-up + 5 runs) for default EP 4/8 threads and XNNPACK 4
+  threads; `RunOptions.setTerminate` cancel test on the best config;
+  synthetic 12 MP (4000×3000) and 48 MP (8000×6000) ARGB-bitmap E2E ROI flow
+  (plan → crop/edge-pad → run → 3×3 Gaussian feather composite → paste valid
+  ROI only; outside-ROI checksum unchanged; outside-mask changed px/max diff;
+  `VmHWM`). 48 MP case is allowed to fail with OOM and is recorded per case.
+- **Real-ESRGAN 2x screen** (evaluation only): per-shape aligned-edge tile
+  timings on the 8 exact 12 MP grid shapes for tile 256 (256×256, 192×256,
+  256×88, 192×88) and tile 512 (512×512, 160×512, 512×120, 160×120), default
+  EP 4/8 threads + XNNPACK 4 threads, 1 warm-up + 3 runs, runtime output shape
+  `[1,3,4H,4W]` float32 verified via `TensorInfo`; 12 MP inference-only
+  projection = recomputed grid counts (252 / 63 tiles; 221+13+17+1 and
+  48+8+6+1) × per-shape medians × overhead factor 1.04 (tile 256) / 1.05
+  (tile 512), compared with 60,000 ms; cancel test on a 256² tile. This is a
+  screen only — a projected pass does **not** satisfy the 12 MP ≤ 60 s budget;
+  a full streaming run + 48 MP export test follow if the projection is near
+  or under budget.
+- **PC verification before any phone claim:** `PlannerCheck.java` (JDK 17)
+  → 6/6 self-tests PASS; 10/10 fixed guardrail verdicts match
+  `logs/inpaint-roi-pc-eval.json`; rect area/bbox exact, ellipse/polygon
+  rasterisation within 1 px of PIL. Harness debug + R8 release builds
+  succeed; both APKs have **zero permissions**, no manifest `onnxruntime` /
+  `INTERNET` / `NETWORK_STATE` entries, `arm64-v8a` only; bundled asset
+  SHA-256 hashes match staged files.
+- **Size math:** release harness APK (ORT 1.32.0 + NAFNet + MI-GAN +
+  Real-ESRGAN) = **117,113,723 B (111.69 MiB)** → ~32.9 MB left under the
+  150 MB cap for app code/UI (v0.2.0 app release APK is 2.54 MB total).
+  Still not a real-app release APK check.
+
+**Not claimed:** no on-device timing, XNNPACK behavior, 48 MP memory, cancel
+latency, or quality result exists yet; MI-GAN guardrail thresholds remain
+draft; 2x projection is not a measured streaming run.
+
+**Recorded:** `NikonAIStudio-staging\bench-harness\README.md`; staging source
+`MainActivity.java`, `BenchUtil.java`, `MiganBench.java`, `PlannerCore.java`,
+`UpscaleBench.java`; `tools\planner_check\PlannerCheck.java`; logs
+`planner-jvm-check.log`, `bench-harness-build-3.log`,
+`bench-harness-verify-2.log`; `docs\STATUS.md`.
+
+**Revisit if:** the S25 Ultra connects (run `run_bench_harness.ps1` once for
+all three sections), a section errors on device, or the 2x projection lands
+near/under 60 s (then build a measured full streaming 12 MP harness run).

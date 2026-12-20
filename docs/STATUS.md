@@ -1,6 +1,6 @@
 # Nikon AI Studio — Status
 
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-20
 **Current milestone:** Phase 1 — Working editor
 **Overall Phase 1 status:** **CODE COMPLETE + SIGNED RELEASE v0.2.0 PUBLISHED
 AND VERIFIED — local build, 49 JVM unit tests, Android Lint, CI Build, and CI
@@ -27,11 +27,11 @@ model passing review (see "Phase 2 gate" below).
 | Phase 5 | Not started | 30-photo Nikon Z50 II test set (0/30), Samsung comparison, airplane-mode test, battery/thermal/memory tests, final signed release, rollback docs |
 | User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes; mask-sanity guardrail prototype 2026-12-18 (reject empty/<5%, >85%, fragmented largest <80% or bbox fill <35%; warn holes/>70%): 7/7 self-tests, 15/15 expected decisions on 15 masks (10 accepted, 3 warnings, 5 catastrophic rejected) — structural safety only, not quality; preview/toggle/default OFF still required. AI 2x: Real-ESRGAN PC eval + streaming tile/strip prototype + real-photo seam test + aligned partial edge-tile variant 2026-12-18 (tile 256 provisional, 32 px overlap, cosine feather blend, fixed carries; 17/17 planner self-tests; synthetic 1024x768→2048x1536 PSNR 63.305 dB vs full-image ref, mean diff 0.027 u8; 5 real stills vs full-image ref 37.29–63.67 dB with replicate-pad edge tiles, interior bit-identical; aligned partial edge tiles (no padding, dynamic H/W) improve to 57.24–67.91 dB / max 2–9 u8 / 0 edge pixels >10 u8 on all 5, seams 0.15–0.80 u8, and run faster on small images; logical 12 MP→48 MP buffers 256.9 MiB; PC 12 MP tile-256 measured runs 349.0 s (5.8 min) / 629.4 s (10.5 min) vs earlier 323.6 s extrapolation and 60 s budget; PC only, no ground truth, on-device + real Nikon photos pending). People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB); real-photo tests show only small/simple objects work and full-res ROI + paste-back prototype with draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier verdicts (6 accepted, 4 rejected; 1.42–1.61 s/crop PC; outside-ROI untouched, feather halo max 2 u8) → still only a "small object cleanup" candidate. **User scope decision 2026-12-20: option (a) — scoped strictly as guardrailed "Small Object Cleanup" (MI-GAN, separate post-Phase 5 Generative Lab, NOT a people remover; no LaMa-class package now).** Gentle skin smoothing, lens finishing, JPEG artifact reduction not started — see `docs/ROADMAP.md` |
 
-**Blocked right now:** Galaxy S25 Ultra is not connected (`adb devices` empty on
-2026-12-17, 2026-12-18 and 2026-12-19), so no phone evidence can be collected yet.
-Staging-only work continues meanwhile. Latest confirmed green CI: run
-`50636611214` (commit `42ba42b`, MI-GAN Small Object Cleanup model card +
-design spec docs).
+**Blocked right now:** Galaxy S25 Ultra is not connected (`adb devices` empty;
+no Samsung/ADB device in `Get-PnpDevice` on 2026-12-20 either), so no phone
+evidence can be collected yet. Staging-only work continues meanwhile. Latest
+confirmed green CI: run `50636905300` (commit `8c1408c`, CI record for the
+MI-GAN Small Object Cleanup model card + design spec docs).
 
 ## Phase 1 Definition of Done checklist
 
@@ -283,6 +283,46 @@ OOM, cancellable. Before implementation:
   force-keeps `TelemetryInitializer` / `HttpClient*` / `HttpClientRequest*`
   (inert classes remain in the 53 KB DEX; provider removed so nothing
   instantiates them, env latch stays the native control).
+- **Staging benchmark harness v0.2.0 extended for MI-GAN + 2x (2026-12-20,
+  staging only — nothing in `app/`):** one device session now collects all
+  three candidates. Sections are isolated in try/catch and
+  `bench-results.json` is rewritten after each section (NAFNet keys stay at
+  root; new `migan` and `upscale2x` objects; logcat tag `NAFBench` unchanged;
+  runner timeout 25 min).
+  - **MI-GAN "Small Object Cleanup" ROI mode** (`migan-pipeline-v2.onnx`
+    28,079,181 B, MIT): pure-Java `PlannerCore` port of the PC `plan_roi()`
+    guardrails (draft limits: area ≤8% of 512² ROI, bbox side ≤224 px, empty
+    mask rejected) with 6 self-tests + the 10 PC fixed guardrail cases
+    (mask geometry only, plan-only) + 12 MP plan timing; 512×512 inference
+    timings (uint8 image + mask, 1 warm-up + 5 runs) for default EP 4/8
+    threads and XNNPACK 4 threads; cancel via `RunOptions.setTerminate`;
+    synthetic 12 MP and 48 MP ARGB-bitmap end-to-end ROI run (crop → pad →
+    infer → 3×3 Gaussian feather composite → paste back valid ROI only;
+    outside-ROI checksum check, outside-mask changed px/max diff, `VmHWM`).
+    PC JVM check of the same `PlannerCore`: **6/6 self-tests PASS, 10/10
+    verdicts match** the PC eval (rect area/bbox exact; ellipse/polygon
+    rasterisation within 1 px of PIL, far from thresholds).
+  - **Real-ESRGAN 2x screen** (`realesr-general-x4v3.onnx`, 2,452,487 B):
+    per-shape aligned-edge tile timings on the 8 exact 12 MP shapes for tile
+    256 and 512 (default EP 4/8 threads, XNNPACK 4 threads; 1 warm-up +
+    3 runs; output shape `[1,3,4H,4W]` float32 checked), a 12 MP
+    inference-only projection (recomputed grid counts × per-shape medians ×
+    1.04/1.05 overhead factor, compared with the 60,000 ms budget), and a
+    cancel test on a 256² tile. This is a **screen, not a measured full
+    streaming 12 MP run**.
+  - **Build/APK evidence:** debug APK 120,119,888 B, SHA-256
+    `2aa9e3ce…1ad4d4c0`; R8 release APK 117,113,723 B (111.69 MiB), SHA-256
+    `f4275616…c6769c32`, `arm64-v8a` only, v2-signed with the debug key
+    (staging only). `aapt2 dump permissions` → **zero permissions** on both;
+    manifest xmltree has no `onnxruntime` / `INTERNET` / `NETWORK_STATE`
+    entries; bundled asset hashes match staged files. Size math: release
+    harness (ORT 1.32.0 + NAFNet + MI-GAN + Real-ESRGAN) = 117.1 MB, ~32.9 MB
+    left under the 150 MB cap for app code/UI (currently v0.2.0 = 2.54 MB
+    total). Caveat: still **not run on a phone**; all runtime timings,
+    XNNPACK, 48 MP E2E memory and cancel latencies remain unmeasured.
+    Docs: `NikonAIStudio-staging\bench-harness\README.md`,
+    `logs\planner-jvm-check.log`, `logs\bench-harness-build-3.log`,
+    `logs\bench-harness-verify-2.log`.
 - Reference-only lead (not downloaded): `litert-community/NAFNet-SIDD-width32-LiteRT`
   (MIT, LiteRT GPU/NPU). It is outside the pinned ONNX Runtime + XNNPACK
   architecture, so using it would need an explicit architecture decision.
@@ -560,6 +600,8 @@ OOM, cancellable. Before implementation:
    success dialog with the measured time and the Diagnostics encoder check),
    the shared `studio.log`, and the phone model + Android build number.
 2. Also complete the still-pending Phase 0 device + keystore-backup proof.
-3. Only after Phase 1 DoD evidence: benchmark the staged NAFNet-SIDD-width32
-   candidate on the S25 Ultra (see Phase 2 gate) before adding ONNX Runtime or
-   any model to `app/`.
+3. Only after Phase 1 DoD evidence: run
+   `NikonAIStudio-staging\tools\run_bench_harness.ps1` v0.2.0 on the S25 Ultra
+   (one session: NAFNet 12 MP estimate, MI-GAN ROI benchmark, Real-ESRGAN 2x
+   tile timings + 12 MP projection) before adding ONNX Runtime, any model, or
+   MI-GAN/2x code to `app/`.

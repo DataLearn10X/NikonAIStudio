@@ -1422,3 +1422,83 @@ draft; 2x projection is not a measured streaming run.
 **Revisit if:** the S25 Ultra connects (run `run_bench_harness.ps1` once for
 all three sections), a section errors on device, or the 2x projection lands
 near/under 60 s (then build a measured full streaming 12 MP harness run).
+
+---
+
+## 2026-12-20 - Classical Tier 1–2 extras: PC prototype + guardrail defaults (staging only)
+
+**Context:** The S25 Ultra is still absent (`adb devices` empty, re-checked
+2026-12-20), so Phase 1 device proof and all on-device benchmarks remain
+blocked. While waiting, the four "Not started" classical extras were
+prototyped and evaluated on the PC: JPEG artifact reduction, luminance-only
+sharpening, gentle skin smoothing, lens finishing. Pure numpy/Pillow, staging
+only; no model, no dependency, no asset, no code change in `app/`.
+
+**Options considered:**
+1. AI-model approach for detail/skin (small ORT models) — adds APK size and
+   another model/license/device-benchmark burden before the core denoiser is
+   even proven; not needed for these mild adjustments.
+2. Classical deterministic algorithms with explicit measurable guardrails
+   from master prompt §11 (chosen).
+3. Wait for the phone and do nothing — leaves unknown design/guardrail gaps.
+
+**Decision (prototype defaults + guardrails for a future detail/finishing
+engine; NOT app code and NOT a quality claim):**
+- **JPEG artifact reduction:** conservative boundary-only 2-pixel deblock on
+  the 8×8 luma / 16×16 chroma grids, firing only on moderate steps in
+  locally flat areas (strength 0.5, limits 4.0 / 2.5). On 11 non-Nikon stills:
+  q55 4:2:0 mean ΔPSNR +0.028 dB (median +0.032, 9 gain / 1 loss), q75 with
+  reference-contaminated `audrey` excluded (it is itself a q75 4:2:0 JPEG;
+  raw re-encode PSNR 67.18 dB) +0.027 dB (median +0.017, 8 gain / 0 loss);
+  8×8 blockiness ratio drops 0.204 / 0.129; clean-image change ≤0.289 u8.
+  Safe but modest; cannot repair heavy 4:2:0 chroma loss (`flowers`); propose
+  it only as an optional pre-step for JPEG sources, not a restoration feature.
+- **Luminance-only sharpening with 5×5 local clamp:** linear-light luma,
+  5-tap Gaussian σ≈1.0 px (`[1 4 6 4 1]/16`, inside the 0.8–1.2 px rule),
+  soft threshold 0.6 u8, gain 0.9·amount, delta added equally to RGB, output
+  luma clamped to the original 5×5 local min/max. Naive unsharp produced
+  8.68% (amount 40) / 15.04% (amount 80) of pixels with >1 u8 overshoot
+  beyond the local range (max 110 / 140 u8); the clamp produces 0.00% / max
+  0.0 u8 while keeping 69.3% / 63.7% of naive's added HF energy (HF ratio
+  1.237 / 1.415 vs naive 1.342 / 1.652); skin ΔE00 p95 ≤1.97 clamped.
+  Adopt clamp5 as the recommended halo guardrail for the future detail engine
+  (current Phase 1 `ColorPipeline` is luma-only but has no explicit clamp;
+  do not change it before the phase gate).
+- **Gentle skin smoothing:** self-guided filter r=4, ε=(0.04·255)², coarse
+  YCbCr mask feathered r=2, luma-only delta. Strict guardrail = skin HF luma
+  retention ≥0.80 and **every** masked skin pixel ΔE00 ≤3.0. Default strength
+  **0.35** passes on both test portraits (HF 0.858 / 0.934, ΔE00 max 2.978 /
+  1.979, mean 0.237 / 0.194, max |ΔC*ab| 0.57 / 0.36, non-skin change
+  ≤0.029 u8); strength 0.5 fails strict on Obama (max 4.41) and 0.65/0.8 fail
+  both. The coarse mask leaks onto warm/red backgrounds (curtains, beige
+  wall) — production must use portrait/skin analysis with protection for
+  hair/eyes/lips/teeth/glasses; only 2 portraits were tested.
+- **Lens finishing:** off by default, never auto-applied. Tested limits within
+  the ≤0.1% extra highlight clipping guardrail: vignette k ≤0.15 (corner drop
+  mean 7.1 code), grain σ ≤1.5 code (mean |ΔY| 0.99, p99 3.45; skin ΔE00 p95
+  ≤1.01) and natural contrast k ≤0.5 (monotonic, min slope 0.8959, no extra
+  shadow clipping). Grain adds luma noise globally, so production must skip
+  or attenuate it on detected skin to honor "no artificial skin texture
+  added".
+- **Pipeline order proposed for the future detail/finishing engine:** white
+  balance → exposure → highlights/shadows → contrast → colour → detail
+  (optional deblock → clamped sharpening) → skin smoothing → lens finishing.
+- **Evidence/limits:** all results are on 11 non-Nikon stills (400–1024 px,
+  2 portraits), Python/numpy timings on the shared laptop (~86–88 ms/MP
+  deblock, ~250–323 ms/MP sharpen, ~250–284 ms/MP skin) are sanity only.
+  Self-tests passed (CIEDE2000 6/6 Sharma pairs, YCbCr round trip 1e-5 u8,
+  SSIM identity, guided-filter constant plane 0.0, sharpen amount 0 → 2e-6
+  u8). No JVM/Android implementation exists yet.
+
+**Recorded:** `NikonAIStudio-staging/tools/eval_classical_finishing.py`;
+`logs/classical-finishing-pc-eval.json` (+ `.log`, `.console.log`), panels
+`logs/classical-{jpeg,sharpen,skin,lens}-panel.jpg` + contact sheet;
+`NikonAIStudio-staging/docs/DETAIL-FINISHING-PROTOTYPE.md`;
+`SCOPE-ADDITIONS-RESEARCH.md` §1/§3b/§6; `models/README.md`; project
+`docs/STATUS.md`, `docs/ROADMAP.md`.
+
+**Revisit if:** real Nikon JPEGs/portraits are available (fix deblock
+strength, skin mask, grain-on-skin policy), the phase gate opens (port to
+Kotlin with JVM golden vectors + preview/export parity + S25 Ultra timing),
+or test portraits exceed the 2-image sample. Phase 2 gate and
+`app/` untouched.

@@ -1,6 +1,6 @@
 # Nikon AI Studio — Roadmap & Scope
 
-**Last updated:** 2026-12-18
+**Last updated:** 2026-12-20
 **Source of truth for phases and budgets:** `NikonAIStudio-MASTER-PROMPT-v2.md`
 (§5 hard budgets, §7 scope control, §14 phases + DoD).
 **Related:** [`STATUS.md`](STATUS.md) · [`BENCHMARKS.md`](BENCHMARKS.md) ·
@@ -21,8 +21,8 @@ the app. **Not started** — no code yet. **Gate** — waiting on a previous DoD
 | 4 — Professional editing | Not started | Real-ESRGAN staging PC evaluation + streaming tile/strip 2x prototype + real-photo seam/consistency test + aligned partial edge-tile variant + measured 12 MP PC runs tile 256/512 (PC only, 5 non-Nikon stills vs full-image ref: interior pixels bit-identical; replicate-pad edge tiles max 12–181 u8, aligned partial edge tiles max 2–9 u8 with 0 edge pixels >10 u8 on all 5; seams 0.15–0.80 u8; measured 12 MP → 48 MP runs tile 256 349.0 s / 629.4 s and tile 512 426.0 s vs earlier 323.6 s / 343.3 s extrapolations and 60 s budget; peak working set 297.8–329.6 MiB tile 256, 458.7 MiB tile 512) | **Gate:** Phase 3 DoD. 5 presets tuned + benchmarked, batch editing, advanced export controls (24 MP default / 50 MP hard cap), AI 2x upscale (input ≤ 12 MP, ≤ 60 s), experimental 4x (input ≤ 3 MP), guardrail tests |
 | 5 — Testing & release | Not started | — | 30-photo Nikon Z50 II test set (0/30), Samsung comparison protocol, airplane-mode test, battery/thermal/memory tests, final signed release, backup + rollback docs |
 
-**Current blocker:** no Galaxy S25 Ultra connected (`adb devices` empty on
-2026-12-17). Everything phone-dependent waits on that.
+**Current blocker:** no Galaxy S25 Ultra connected (`adb devices` empty,
+re-checked 2026-12-20). Everything phone-dependent waits on that.
 
 ## 2. Feature backlog (including user-approved additions, 2026-12-17)
 
@@ -40,15 +40,15 @@ post-Phase 5 **Generative Lab**, never in front of the current gates.
 | 5 Natural Presets | Phase 4 | Not started | Nikon Natural Pro, Golden Travel, Landscape Pro, Portrait Natural, Low Light Recovery |
 | Portrait Soft look | Phase 4 (preset) | Not started | Existing Texture/Clarity negative + low Sharpening + skin protection; no extra model |
 | Skin-tone protection + highlight/shadow recovery | Phase 3 | Not started | Guardrail: skin ΔE2000 ≤ 3, no plastic skin, protect highlights |
-| JPEG artifact reduction + luminance-only sharpening | Phase 2/3 detail engine | Not started (classical) | Halo-controlled, luminance-only; complements denoise |
+| JPEG artifact reduction + luminance-only sharpening | Phase 2/3 detail engine | PC prototype + eval done 2026-12-20, staging only (`NikonAIStudio-staging/docs/DETAIL-FINISHING-PROTOTYPE.md`): boundary-only JPEG deblock is safe but modest (q55 +0.028 dB, q75 clean-reference +0.027 dB, blockiness ratio drop 0.20/0.13, clean-image change ≤0.29 u8, cannot repair heavy 4:2:0 chroma loss); luma-only unsharp with **5×5 local min/max clamp** removes measured overshoot (0.00% vs naive 8.7–15.0% pixels >1 u8, max 0 vs 110–140 u8) while keeping 64–69% of added HF energy (radius σ≈1.0 px, amount ≤80) | Halo-controlled, luminance-only; complements denoise. Current `ColorPipeline` sharpening is luma-only but has no explicit clamp; real Nikon JPEGs + JVM implementation pending |
 
 ### Tier 2 — approved, small models or classical algorithms
 
 | Feature | Planned phase | Staging status (2026-12-17) | Notes |
 |---|---|---|---|
 | AI Portrait Background Blur (bokeh) | After Phase 4 (optional module) | Staged: MediaPipe selfie segmentation (Apache-2.0, 0.25–0.46 MB, 3–12 ms PC) and MODNet (Apache-2.0, 25.9 MB fp32 / 13.0 MB fp16 / 6.6 MB quantized, 0.34–0.99 s PC), SHA-256 verified. Multi-portrait PC test 2026-12-18 (5 real stills): MediaPipe good on 3/5 but **all-zero mask** on a face-obscured helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes on another; quantized inconsistent | **Mask-sanity guardrail prototype 2026-12-18 (`logs/portrait-guardrail-pc-eval.json`): 7/7 self-tests; on 15 masks (5 stills × 3 models) 10 accepted (3 warnings) / 5 rejected, matching earlier visual-review classification 15/15; hard rejects empty/<5% coverage, >85% coverage, largest foreground component <80% or bbox fill <35%; soft warnings for enclosed holes >3% of foreground and coverage >70%. Structural safety only, not a quality guarantee (singer/MODNet dress holes still pass with warning; 15 masks only).** Default OFF; manual toggle + strength, visible preview, "no subject found / check mask edges" UI messages; real Nikon portraits (glasses/group/full-body) + S25 Ultra timing must be tested; no new dependency; not approved for app |
-| Gentle skin smoothing | Phase 3/4 | Not started | Face/skin mask + mild edge-preserving smoothing; strength clamp + skin guardrail |
-| Lens finishing | Phase 4 | Not started | Vignette, subtle film grain, natural contrast; off by default |
+| Gentle skin smoothing | Phase 3/4 | PC prototype + eval done 2026-12-20, staging only: guided filter r=4, ε=0.04 + coarse YCbCr mask (2 portraits); **default strength 0.35 passes strict guardrail** (HF luma retention 0.858 / 0.934 ≥ 0.80; every masked-skin ΔE00 ≤ 3.0, max 2.978 / 1.979; 0.5 fails on Obama at 4.41) | Face/skin mask + mild edge-preserving smoothing; strength clamp + skin guardrail. **Coarse mask leaks onto warm/red backgrounds** → production needs portrait/skin analysis + feature protection; only 2 non-Nikon portraits; no Android/JVM code |
+| Lens finishing | Phase 4 | PC prototype + eval done 2026-12-20, staging only: vignette k 0.15 corner drop mean 7.1 code; grain σ 1.5 code mean \|ΔY\| 0.99 / p99 3.45; natural contrast k 0.5 monotonic (min slope 0.896); all within ≤0.1% extra highlight clipping guardrail (max 0.0000 / −0.0004%) | Vignette, subtle film grain, natural contrast; **off by default**; grain must be attenuated/off on skin (no artificial skin texture) |
 
 ### Tier 3 — Generative Lab (explicitly approved, separate from enhancement)
 

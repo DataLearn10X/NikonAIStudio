@@ -477,17 +477,27 @@ OOM, cancellable. Before implementation:
     rock-like blob). Outside-mask raw diff tiny (mean ≤0.0025 u8) → feasible to
     composite only masked pixels with feather. **Verdict: MI-GAN is not a
     reliable People/Object Remover (only small-object cleanup on simple
-    backgrounds).** Needs a scope decision later: small-object cleanup tool
-    with size guardrail + before/after preview, a separate optional offline
-    package for a stronger (LaMa-class, 92–208 MB) model, or deferral. No app
+    backgrounds).** Scope decided by the user on 2026-12-20: option (a) —
+    guardrailed "Small Object Cleanup" tool only (separate post-Phase 5
+    Generative Lab; NOT a people remover; no LaMa-class package now). No app
     change.
+  - TIER 3 SCOPE DECISION 2026-12-20: MI-GAN scoped strictly as a guardrailed
+    "Small Object Cleanup" tool in a separate post-Phase 5 Generative Lab, not
+    a People/Object Remover. Staging model card +
+    design/benchmark/verification checklist written (staging only, no `app/`):
+    `NikonAIStudio-staging\models\candidates\inpaint-small\MODEL-CARD.md` and
+    `NikonAIStudio-staging\docs\SMALL-OBJECT-CLEANUP-SPEC.md` (scope,
+    mandatory guardrails, ROI/mask rules, processing pipeline, UX flow, export
+    metadata, 12-item S25 Ultra benchmark checklist, JVM test plan). Still
+    pending: on-device benchmark, release-APK size check, real Nikon validation
+    set, explicit implementation authorization after post-Phase 5 gates.
   - MI-GAN full-res ROI + paste-back prototype (2026-12-18:
     `tools/eval_inpaint_roi.py`, `logs/inpaint-roi-pc-eval.json`, panels
     `logs/inpaint-roi-*-panel.png`, contact sheet
     `logs/inpaint-roi-contact-sheet.jpg`; staging only, no app change):
     `plan_roi()` picks a 512×512 ROI centered on the mask bbox, clamped to the
     image; images under 512 on a side are edge-padded; draft guardrails reject
-    empty masks, mask area > 8% of the ROI (20,972 px), or bbox max side >
+    empty masks, mask area > 8% of the ROI (20,971 px), or bbox max side >
     224 px. Planner self-tests 6/6 pass. Guardrail decisions matched all 10
     earlier visual verdicts: accepted + run `singer_mic`, `shoe_logo`,
     `facade_statue`, `hole_32/64/128` on native images; rejected (not run)
@@ -500,9 +510,9 @@ OOM, cancellable. Before implementation:
     a pale smeared blob. Caveat: 10 hand-made masks on a few photos, not a
     validation set; guardrails are size safety only and do not guarantee
     quality. MI-GAN remains a **small-object cleanup** candidate at best, not
-    a general People/Object Remover; scope decision (small-object tool /
-    optional separate LaMa-class package / defer) + on-device benchmark +
-    release-APK size check still pending.
+    a general People/Object Remover; scope decided 2026-12-20 (guardrailed
+    Small Object Cleanup only, option a); on-device benchmark + release-APK
+    size check + real validation set still pending.
   - Full note: `NikonAIStudio-staging\docs\SCOPE-ADDITIONS-RESEARCH.md` §3–5c.
 
 ## Version pinning summary

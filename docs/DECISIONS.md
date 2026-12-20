@@ -1351,6 +1351,9 @@ objects). On 2026-12-20 the user chose **option (a)**.
 
 **Recorded:** `docs/ROADMAP.md` (Tier 3 row + priority 7), `docs/STATUS.md`;
 `NikonAIStudio-staging/docs/SCOPE-ADDITIONS-RESEARCH.md` §5/§6;
+`NikonAIStudio-staging/docs/SMALL-OBJECT-CLEANUP-SPEC.md` (design, guardrails,
+UX, export metadata, 12-item device benchmark checklist, JVM test plan);
+`NikonAIStudio-staging/models/candidates/inpaint-small/MODEL-CARD.md`;
 `NikonAIStudio-staging/models/README.md`.
 
 **Revisit if:** the user later needs real people/large-object removal (then

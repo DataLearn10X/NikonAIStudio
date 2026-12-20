@@ -1425,6 +1425,67 @@ near/under 60 s (then build a measured full streaming 12 MP harness run).
 
 ---
 
+## 2026-12-20 - Classical finishing: pure-Java reference + golden vectors (staging only)
+
+**Context:** The classical detail/finishing prototype (deblock, clamped
+sharpen, skin smoothing, lens finishing) existed only as a numpy evaluation
+script. The S25 Ultra is still absent (`adb devices` empty; re-checked
+2026-12-20; one unknown USB device with "Device Descriptor Request Failed" was
+present, possibly cable/port). Before any future Kotlin/Android port, a
+language-neutral reference and golden vectors de-risk parity.
+
+**Options considered:**
+1. Wait for the phase gate and port straight from Python to Kotlin — no
+   independent parity check and harder to separate algorithm bugs from
+   Android/AGSL bugs.
+2. Pure-Java reference (`ClassicalCore`, no Android/JSON deps) + Python
+   golden vectors + JVM check/timing (chosen; mirrors the PlannerCore
+   pattern).
+3. Add a classical section to the Android bench harness now — premature: no
+   app gate open, harness is already built/verified, and Kotlin/AGSL
+   implementation does not exist yet.
+
+**Decision:**
+- Add staging `tools\classical_check\ClassicalCore.java` (interleaved
+  `float[]` RGB 0–255; `deblock`, `sharpen` naive/clamp5, `smoothSkin` +
+  `guidedFilter` + `skinMask`, `vignette`, `filmGrain`, `naturalContrast`,
+  `linearLumaCode`), `ClassicalCheck.java`, and `tools\make_classical_golden.py`
+  (14 golden cases → `logs\classical-golden-v1.txt`, 1,808,428 B).
+- Keep `ClassicalCore` as the reference for the future Kotlin port. Result:
+  **14/14 golden cases PASS** (max abs diff 0.000124 u8 = text rounding floor;
+  0 pixels >0.01 u8; 0 skin-mask mismatches), **8/8 self-tests PASS** (clamp5
+  overshoot 0.0000 u8 vs naive 41.1 u8 on the same synthetic edge; amount-0
+  identity; constant-plane guided filter; skin no-skin identity; deblock
+  smooth-gradient and strong-edge safety; zero-parameter identities; mask
+  classification).
+- **Grain:** `filmGrain` takes an injected standard-normal noise plane; golden
+  grain checks the weighting math only. NumPy's RNG stream is not reproduced —
+  production needs a documented deterministic PRNG/seed policy so preview and
+  export match, plus skin attenuation/skip (no artificial skin texture).
+- **Timing warning (PC JVM sanity only, NOT phone):** single-threaded 1280×960
+  synthetic, 1.229 MP, 2 warm-up + 3 runs median on the shared laptop: deblock
+  33.4 ms/MP, sharpen clamp5 309.8/302.2 (amount 40/80), sharpen 80 naive
+  208.7, skin 145.4, vignette 148.3, grain 21.3, contrast 173.8. Linear 20 MP
+  scaling is seconds per filter, so the 20 MP ≤ 15 s export budget will need
+  parallel/fused passes or GPU/AGSL plus real device measurement before these
+  extras enter the pipeline. No optimization attempted yet.
+- Staging only: nothing added to `app/`, no model/dependency/asset change;
+  phase gates unchanged.
+
+**Recorded:** `NikonAIStudio-staging/tools/classical_check/ClassicalCore.java`,
+`ClassicalCheck.java`, `tools\make_classical_golden.py`, `logs\classical-golden-v1.txt`,
+`logs\classical-golden-meta.json`, `logs\classical-jvm-check.json` (+ `.log`,
+`-console.log`), `docs\DETAIL-FINISHING-PROTOTYPE.md` §8,
+`SCOPE-ADDITIONS-RESEARCH.md` §3b/§6, `models/README.md`; project
+`docs\STATUS.md`, `docs\ROADMAP.md`.
+
+**Revisit if:** the phase gate opens (port to Kotlin using these golden
+vectors, add Android/AGSL parity + performance work), real Nikon JPEGs are
+available, or a device timing run shows the filters threaten the 20 MP ≤ 15 s
+export budget.
+
+---
+
 ## 2026-12-20 - Classical Tier 1–2 extras: PC prototype + guardrail defaults (staging only)
 
 **Context:** The S25 Ultra is still absent (`adb devices` empty, re-checked

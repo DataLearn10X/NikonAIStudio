@@ -30,8 +30,10 @@ model passing review (see "Phase 2 gate" below).
 **Blocked right now:** Galaxy S25 Ultra is not connected (`adb devices` empty;
 no Samsung/ADB device in `Get-PnpDevice` on 2026-12-20 either), so no phone
 evidence can be collected yet. Staging-only work continues meanwhile. Latest
-confirmed green CI: run `50644376501` (commit `759d0be`, staging
-bench-harness v0.2.0 record — MI-GAN ROI mode + Real-ESRGAN 2x tile screen).
+confirmed green CI: run `50647109889` (commit `5b2bc08`, classical Tier 1–2
+extras PC prototype record — staging only). Earlier green: run `50644376501`
+(commit `759d0be`, staging bench-harness v0.2.0 record — MI-GAN ROI mode +
+Real-ESRGAN 2x tile screen).
 
 ## Phase 1 Definition of Done checklist
 

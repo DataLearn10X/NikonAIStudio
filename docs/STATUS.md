@@ -1,6 +1,6 @@
 # Nikon AI Studio — Status
 
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 **Current milestone:** Phase 1 — Working editor
 **Overall Phase 1 status:** **CODE COMPLETE + SIGNED RELEASE v0.2.0 PUBLISHED
 AND VERIFIED — local build, 49 JVM unit tests, Android Lint, CI Build, and CI
@@ -15,7 +15,7 @@ Phase 2 (AI engine) has **not** started. It is gated on: (1) Phase 1 DoD
 evidence from the phone, and (2) a licensed, mobile-viable on-device denoiser
 model passing review (see "Phase 2 gate" below).
 
-## Progress at a glance (2026-12-17)
+## Progress at a glance (2026-12-21)
 
 | Track | Status | What is running / what is left |
 |---|---|---|
@@ -25,11 +25,12 @@ model passing review (see "Phase 2 gate" below).
 | Phase 3 | Not started | Rule-based Director, scene classification, clipping/noise/sharpness, skin-tone protection, highlight/shadow recovery, recommendations + override |
 | Phase 4 | Not started | 5 presets, batch editing, advanced export, AI 2x upscale (≤ 12 MP, ≤ 60 s), experimental 4x; staging PC eval of Real-ESRGAN + streaming tile/strip 2x prototype (2026-12-18: synthetic tile-256 PSNR 63.3 dB vs full-image ref; 5-still real-photo seam test interior bit-identical; aligned partial edge-tile variant removes replicate-pad edge error: max diff 2–9 u8 vs 12–181, edge >10 u8 0% on all 5, PSNR 57.2–67.9 dB, faster on small images; model smooths noisy flower grain; 12 MP PC tile-256 **measured** 349.0 s / 629.4 s vs earlier 323.6 s extrapolation and 60 s budget; tile-512 12 MP measured 426.0 s, 458.7 MiB peak working set; 256.9 MiB logical buffers - on-device unproven) |
 | Phase 5 | Not started | 30-photo Nikon Z50 II test set (0/30), Samsung comparison, airplane-mode test, battery/thermal/memory tests, final signed release, rollback docs |
-| User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes; mask-sanity guardrail prototype 2026-12-18 (reject empty/<5%, >85%, fragmented largest <80% or bbox fill <35%; warn holes/>70%): 7/7 self-tests, 15/15 expected decisions on 15 masks (10 accepted, 3 warnings, 5 catastrophic rejected) — structural safety only, not quality; preview/toggle/default OFF still required. AI 2x: Real-ESRGAN PC eval + streaming tile/strip prototype + real-photo seam test + aligned partial edge-tile variant 2026-12-18 (tile 256 provisional, 32 px overlap, cosine feather blend, fixed carries; 17/17 planner self-tests; synthetic 1024x768→2048x1536 PSNR 63.305 dB vs full-image ref, mean diff 0.027 u8; 5 real stills vs full-image ref 37.29–63.67 dB with replicate-pad edge tiles, interior bit-identical; aligned partial edge tiles (no padding, dynamic H/W) improve to 57.24–67.91 dB / max 2–9 u8 / 0 edge pixels >10 u8 on all 5, seams 0.15–0.80 u8, and run faster on small images; logical 12 MP→48 MP buffers 256.9 MiB; PC 12 MP tile-256 measured runs 349.0 s (5.8 min) / 629.4 s (10.5 min) vs earlier 323.6 s extrapolation and 60 s budget; PC only, no ground truth, on-device + real Nikon photos pending). People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB); real-photo tests show only small/simple objects work and full-res ROI + paste-back prototype with draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier verdicts (6 accepted, 4 rejected; 1.42–1.61 s/crop PC; outside-ROI untouched, feather halo max 2 u8) → still only a "small object cleanup" candidate. **User scope decision 2026-12-20: option (a) — scoped strictly as guardrailed "Small Object Cleanup" (MI-GAN, separate post-Phase 5 Generative Lab, NOT a people remover; no LaMa-class package now).** Classical Tier 1–2 extras PC prototype done 2026-12-20 (staging only, no app code): boundary JPEG deblock (+0.028 dB q55 / +0.027 dB q75 clean-reference, blockiness ratio −0.20/−0.13, safe but modest), 5×5-clamped luminance-only sharpening (overshoot 0.00% vs naive 8.7–15.0%, keeps 64–69% of added HF), skin smoothing default 0.35 (strict per-pixel ΔE00 ≤3 + HF retention ≥0.80 pass on 2 portraits; coarse mask leaks → needs portrait/skin analysis), lens finishing off by default (vignette/grain/contrast within ≤0.1% extra highlight clipping; grain must be off on skin); JVM reference + golden vectors 14/14 + 8/8 self-tests (staging, PC only) — see `docs/ROADMAP.md` |
+| User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes; mask-sanity guardrail prototype 2026-12-18 (reject empty/<5%, >85%, fragmented largest <80% or bbox fill <35%; warn holes/>70%): 7/7 self-tests, 15/15 expected decisions on 15 masks (10 accepted, 3 warnings, 5 catastrophic rejected) — structural safety only, not quality; preview/toggle/default OFF still required. AI 2x: Real-ESRGAN PC eval + streaming tile/strip prototype + real-photo seam test + aligned partial edge-tile variant 2026-12-18 (tile 256 provisional, 32 px overlap, cosine feather blend, fixed carries; 17/17 planner self-tests; synthetic 1024x768→2048x1536 PSNR 63.305 dB vs full-image ref, mean diff 0.027 u8; 5 real stills vs full-image ref 37.29–63.67 dB with replicate-pad edge tiles, interior bit-identical; aligned partial edge tiles (no padding, dynamic H/W) improve to 57.24–67.91 dB / max 2–9 u8 / 0 edge pixels >10 u8 on all 5, seams 0.15–0.80 u8, and run faster on small images; logical 12 MP→48 MP buffers 256.9 MiB; PC 12 MP tile-256 measured runs 349.0 s (5.8 min) / 629.4 s (10.5 min) vs earlier 323.6 s extrapolation and 60 s budget; PC only, no ground truth, on-device + real Nikon photos pending). People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB); real-photo tests show only small/simple objects work and full-res ROI + paste-back prototype with draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier verdicts (6 accepted, 4 rejected; 1.42–1.61 s/crop PC; outside-ROI untouched, feather halo max 2 u8) → still only a "small object cleanup" candidate. **User scope decision 2026-12-20: option (a) — scoped strictly as guardrailed "Small Object Cleanup" (MI-GAN, separate post-Phase 5 Generative Lab, NOT a people remover; no LaMa-class package now).** Classical Tier 1–2 extras PC prototype done 2026-12-20 (staging only, no app code): boundary JPEG deblock (+0.028 dB q55 / +0.027 dB q75 clean-reference, blockiness ratio −0.20/−0.13, safe but modest), 5×5-clamped luminance-only sharpening (overshoot 0.00% vs naive 8.7–15.0%, keeps 64–69% of added HF), skin smoothing default 0.35 (strict per-pixel ΔE00 ≤3 + HF retention ≥0.80 pass on 2 portraits; coarse mask leaks → needs portrait/skin analysis), lens finishing off by default (vignette/grain/contrast within ≤0.1% extra highlight clipping; grain must be off on skin); JVM reference + golden vectors 14/14 + 8/8 self-tests (staging, PC only); bench-harness v0.3.0 bundles the same reference + golden file for on-device ART parity/timing (built/verified 2026-12-20, not yet run on a phone) — see `docs/ROADMAP.md` |
 
 **Blocked right now:** Galaxy S25 Ultra is not connected (`adb devices` empty;
-no Samsung/ADB device in `Get-PnpDevice` on 2026-12-20 either), so no phone
-evidence can be collected yet. Staging-only work continues meanwhile. Latest
+re-checked 2026-12-21 — no Samsung/ADB device and no unknown USB error device
+in `Get-PnpDevice` this time), so no phone evidence can be collected yet.
+Staging-only work continues meanwhile. Latest
 confirmed green CI: run `50648381218` (commit `c9e36d1`, classical finishing
 JVM reference + golden vectors record — staging only). Earlier green: run
 `50647109889` (commit `5b2bc08`, classical Tier 1–2 extras PC prototype
@@ -326,6 +327,39 @@ OOM, cancellable. Before implementation:
     Docs: `NikonAIStudio-staging\bench-harness\README.md`,
     `logs\planner-jvm-check.log`, `logs\bench-harness-build-3.log`,
     `logs\bench-harness-verify-2.log`.
+- **Staging benchmark harness v0.3.0 adds classical parity + ART timing
+  (built 2026-12-20, recorded 2026-12-21, staging only — nothing in `app/`):**
+  section 8 `classical` runs after `upscale2x` (own try/catch, partial
+  `bench-results.json` write after `upscale2x` too; harness `0.3.0-bench`,
+  versionCode 3; runner timeout 25 min unchanged). Pure CPU, no ORT/model.
+  - **Code/asset:** `ClassicalCore.java` is the golden-verified staging
+    reference (identical lines, only the package line added);
+    `ClassicalBench.java` adds 3 sub-blocks: (1) **golden parity on ART** —
+    parses bundled `classical-golden-v1.txt` (1,808,428 B, SHA-256
+    `0aeb538b…3ea7e13`) and runs all 14 cases (2 deblock, 6 sharpen, 3 skin
+    incl. expected masks, vignette, contrast, grain with injected noise
+    plane), tolerances 0.02 u8 geometric / 0.01 u8 lens, 0 mask mismatches
+    required (PC JVM expectation 14/14, max ~0.0001 u8); (2) **8 self-tests**
+    (same as JVM check, incl. clamp5 ≤0.02 u8 vs naive ≥1 u8);
+    (3) **ART timing sanity** — single-threaded 1280×960 (1.2288 MP, 8 ops,
+    2 warm-up + 3 runs median) and 1600×1200 (1.920 MP, deblock / sharpen
+    clamp5 / skin, 1 warm-up + 2 runs), reporting `msMedian`, `msPerMP` and
+    a clearly-labelled **linear** `linear20MPProjectionSec` (not a measured
+    20 MP run). Keys under `classical` (`golden`, `selfTests`, `timings`,
+    `vm`, `maxHeapMB`).
+  - **Build/APK evidence:** debug APK 120,672,434 B (115.08 MiB), SHA-256
+    `b5fdecf3…ad7abe10`; R8 release APK **117,629,571 B (112.18 MiB)**,
+    SHA-256 `007778d8…84502d57` (+515,848 B over v0.2.0: deflated golden
+    499,329 B + DEX 104,596 B vs 85,660 B), v2-signed with the debug key
+    (staging only), `arm64-v8a` only. `aapt2 dump permissions` → **zero
+    permissions** on both; manifest forbidden hits = 0; all 4 bundled assets
+    (NAFNet, MI-GAN, Real-ESRGAN, golden) match staged SHA-256; R8 DEX keeps
+    `classical-golden-v1.txt` / `CLASSICAL-GOLDEN` / self-test strings. Size
+    math: **32,370,429 B (~30.87 MiB)** left under the 150 MB cap.
+  - Caveat: **not run on a phone**; ART golden/self-test results and timings
+    are unmeasured. Build log `logs\bench-harness-build-4.log`, verify
+    `logs\bench-harness-verify-3.log`; docs
+    `NikonAIStudio-staging\bench-harness\README.md`.
 - Reference-only lead (not downloaded): `litert-community/NAFNet-SIDD-width32-LiteRT`
   (MIT, LiteRT GPU/NPU). It is outside the pinned ONNX Runtime + XNNPACK
   architecture, so using it would need an explicit architecture decision.
@@ -620,7 +654,9 @@ OOM, cancellable. Before implementation:
       need parallel/fused passes or GPU/AGSL + real device measurement; grain
       is tested with an injected noise plane (NumPy RNG not reproduced; seed/
       PRNG policy open). Evidence: `logs\classical-jvm-check.json`
-      (+ `.log`, `-console.log`).
+      (+ `.log`, `-console.log`). The same reference + golden file are now
+      bundled in staging bench-harness v0.3.0 for ART parity/timing (not yet
+      run on a phone; see above).
     - PC Python timings ~86–88 ms/MP (deblock), ~250–323 ms/MP (sharpen),
       ~250–284 ms/MP (skin) are relative sanity only — no Android
       implementation exists. Evidence: `logs\classical-finishing-pc-eval.json`
@@ -675,7 +711,8 @@ OOM, cancellable. Before implementation:
    the shared `studio.log`, and the phone model + Android build number.
 2. Also complete the still-pending Phase 0 device + keystore-backup proof.
 3. Only after Phase 1 DoD evidence: run
-   `NikonAIStudio-staging\tools\run_bench_harness.ps1` v0.2.0 on the S25 Ultra
+   `NikonAIStudio-staging\tools\run_bench_harness.ps1` v0.3.0 on the S25 Ultra
    (one session: NAFNet 12 MP estimate, MI-GAN ROI benchmark, Real-ESRGAN 2x
-   tile timings + 12 MP projection) before adding ONNX Runtime, any model, or
-   MI-GAN/2x code to `app/`.
+   tile timings + 12 MP projection, classical golden/self-tests/ART timing)
+   before adding ONNX Runtime, any model, or MI-GAN/2x/classical code to
+   `app/`.

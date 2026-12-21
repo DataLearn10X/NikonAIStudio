@@ -1563,3 +1563,86 @@ strength, skin mask, grain-on-skin policy), the phase gate opens (port to
 Kotlin with JVM golden vectors + preview/export parity + S25 Ultra timing),
 or test portraits exceed the 2-image sample. Phase 2 gate and
 `app/` untouched.
+
+---
+
+## 2026-12-21 - Staging benchmark harness v0.3.0: classical golden parity + ART timing section (staging only)
+
+**Context:** The pure-Java classical reference (`ClassicalCore`) had only been
+verified on the desktop JVM (`ClassicalCheck`: 14/14 golden cases, 8/8
+self-tests), and the phone benchmark harness v0.2.0 already collected NAFNet,
+MI-GAN and Real-ESRGAN 2x sections in one device session. The Galaxy S25 Ultra
+is still absent (re-checked 2026-12-21: `adb devices` empty; no Samsung/ADB
+device and no unknown USB error device in `Get-PnpDevice` this time), so the
+next best step was to bundle the classical parity + timing check into the
+existing harness rather than build another app.
+
+**Options considered:**
+1. Wait for the phone/phase gate and port straight to Kotlin — leaves ART
+   runtime parity and per-megapixel ART cost unknown until much later.
+2. Create a separate classical-only harness APK — another build/install and
+   device session; the existing harness already has the offline/zero-permission
+   recipe and a one-session flow.
+3. Add section 8 `classical` to the existing staging harness (v0.3.0) —
+   chosen; pure CPU, no ORT/model dependency, one phone run still covers
+   everything.
+
+**Decision:**
+- Harness `0.3.0-bench` (versionCode 3), staging only, `app/` untouched.
+  `ClassicalCore.java` copied from the verified reference (identical lines
+  plus the `com.shubh.benchharness` package line, diff count 0); new
+  `ClassicalBench.java`; asset `classical-golden-v1.txt` (1,808,428 B,
+  SHA-256 `0aeb538bbd42743d6a21cee124278fbad97b30705c1c4d905363c738a3ea7e13`).
+- Section 8 runs after `upscale2x` with its own try/catch (`classicalError`);
+  `bench-results.json` is now also written right after `upscale2x`. Inside
+  `ClassicalBench`, three sub-blocks each have their own try/catch
+  (`CLASSICAL-ERROR ...`):
+  1. **Golden parity on ART** — byte-tokenizer parses the bundled golden file
+     and runs all 14 cases (2 deblock, 6 sharpen, 3 skin incl. expected mask,
+     vignette, contrast, grain with injected noise plane); tolerances 0.02 u8
+     (deblock/sharpen/skin) / 0.01 u8 (lens); 0 skin-mask mismatches required.
+     Key `classical.golden`.
+  2. **8 self-tests** — same checks as `ClassicalCheck` (amount-0 identity,
+     constant-plane guided filter, skin no-skin identity, deblock smooth
+     gradient / strong edge safety, clamp5 ≤0.02 u8 vs naive ≥1 u8 overshoot,
+     zero-parameter identities, skin-mask classification). Key
+     `classical.selfTests`.
+  3. **ART timing sanity** (single-threaded, synthetic) — primary 1280×960
+     (1.2288 MP, 8 ops, 2 warm-up + 3 runs median) and scaling 1600×1200
+     (1.920 MP, deblock / sharpen clamp5 / skin, 1 warm-up + 2 runs); reports
+     `msMedian`, `msPerMP`, `linear20MPProjectionSec` (explicitly a **linear
+     projection, not a measured 20 MP run**). Key `classical.timings`.
+- **Build/verification (no phone run):**
+  - Build `BUILD SUCCESSFUL in 17s` (`logs\bench-harness-build-4.log`).
+  - Debug APK: 120,672,434 B (115.08 MiB), SHA-256
+    `b5fdecf31c4c3556d3766bcf1795aea1aa8fff0318652d1be6959962ad7abe10`.
+  - R8 release APK: **117,629,571 B (112.18 MiB)**, SHA-256
+    `007778d82191b3958603a279ff67f3d97402fadabb083d3bdb2118b484502d57`
+    (+515,848 B over v0.2.0; deflated golden asset 499,329 B, DEX 104,596 B vs
+    85,660 B); v2-signed with the staging debug key, `arm64-v8a` only.
+  - Both APKs: **zero permissions**; manifest `INTERNET` / `NETWORK_STATE` /
+    `onnxruntime` hits = 0; all 4 bundled assets match staged SHA-256; R8 DEX
+    retains `classical-golden-v1.txt`, `CLASSICAL-GOLDEN`,
+    `clamp5NoLocalOvershoot` (helper class names obfuscated as expected).
+  - Size math: **32,370,429 B (~30.87 MiB)** left under the 150 MB cap.
+    `SCOPE-ADDITIONS-RESEARCH.md` budget table/§5 corrected from the old "not
+    yet built" size-sum row to the actual v0.2.0/v0.3.0 release harness sizes.
+- **Not claimed:** no ART golden/self-test result or device timing exists yet;
+  timings on the phone could be much slower than the PC JVM reference, and the
+  20 MP projection is not a measured export. RNG/seeding policy for grain,
+  Kotlin/Android port, fused/parallel/GPU optimization and real Nikon photos
+  all remain open and gated.
+
+**Recorded:** `NikonAIStudio-staging\bench-harness\app\src\main\java\com\shubh\benchharness\ClassicalBench.java`,
+`ClassicalCore.java`, asset `classical-golden-v1.txt`, `MainActivity.java`
+(section 8), `app\build.gradle.kts` (versionCode 3), `tools\run_bench_harness.ps1`
+(comment); `bench-harness\README.md`; `docs\DETAIL-FINISHING-PROTOTYPE.md` §8,
+`SCOPE-ADDITIONS-RESEARCH.md` §2/§3b/§5/§6; logs
+`bench-harness-build-4.log`, `bench-harness-verify-3.log`; project
+`docs\STATUS.md`, `docs\ROADMAP.md`.
+
+**Revisit if:** the S25 Ultra connects (run `run_bench_harness.ps1` v0.3.0;
+expect `classical.golden.allPass=true` 14/14 + `classical.selfTests.allPass=true`
+8/8; inspect ART `msPerMP`/projection vs the ≤15 s export budget), the
+classical section errors/OOMs on device, or the phase gate opens (use these
+golden vectors for the Kotlin port parity tests).

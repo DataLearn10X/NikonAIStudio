@@ -35,13 +35,14 @@ disconnected entirely (0 Samsung USB devices, `adb devices -l` empty). Phone-sid
 **USB debugging is not active yet** (Developer options toggle / RSA allow /
 wireless pairing still pending), so no phone evidence can be collected yet.
 Staging-only work continues meanwhile. Latest confirmed green CI: run
-`50740258916` (commit `257ee96`, CI record for the grain reference); the
-recorded run `50739972024` (commit `4f7e9c5`, deterministic grain RNG +
-skin-masked grain reference - staging only) was also green. Earlier green: run
-`50737400340` (commit `e8a69c7`, desktop shim pre-check of bench-harness
-v0.3.0 classical glue); run `50736363716` (commit `67a3e42`, staging
-bench-harness v0.3.0 classical parity + ART timing record); run `50648381218`
-(commit `c9e36d1`,
+`50741736305` (commit `fdaee07`, bench-harness v0.4.0 deterministic grain
+parity/timing record - staging only). Earlier green: run `50740258916`
+(commit `257ee96`, CI record for the grain reference); its recorded run
+`50739972024` (commit `4f7e9c5`, deterministic grain RNG + skin-masked grain
+reference); run `50737400340` (commit `e8a69c7`, desktop shim pre-check of
+bench-harness v0.3.0 classical glue); run `50736363716` (commit `67a3e42`,
+staging bench-harness v0.3.0 classical parity + ART timing record); run
+`50648381218` (commit `c9e36d1`,
 classical finishing JVM reference + golden vectors record); run `50647109889`
 (commit `5b2bc08`, classical Tier 1–2 extras PC prototype record); run
 `50644376501` (commit `759d0be`, staging bench-harness v0.2.0 record — MI-GAN

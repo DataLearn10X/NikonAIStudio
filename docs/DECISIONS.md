@@ -1773,13 +1773,13 @@ min.
   (8.63 ms/MP), tiled 256 no-mask 19.65 ms (15.99 ms/MP, linear 20 MP 0.32 s),
   tiled 256 masked 21.59 ms (17.57 ms/MP, 0.35 s). Evidence
   `logs\classical-bench-shim-v040.json` (+ `.log`, `-console.log`).
-- Build `logsench-harness-build-5.log`: BUILD SUCCESSFUL in 1m 10s (80
+- Build `logs\bench-harness-build-5.log`: BUILD SUCCESSFUL in 1m 10s (80
   tasks). Debug APK 120,738,816 B (115.15 MiB), SHA-256
   `a1d8f57a91561cf0a109bfff6d77b1ad515e58937ffea8b5a570dd23afeb2612`.
   R8 release APK 117,691,097 B (112.24 MiB), SHA-256
   `6e7a8f145d7b86f6e6b6eb1bbcde707e573080abea824760c5c4ec0f7898dffa`
   (+61,526 B vs v0.3.0), v2-signed (staging debug key), `arm64-v8a` only.
-- Offline checks (`logsench-harness-verify-4.log`): zero permissions on both
+- Offline checks (`logs\bench-harness-verify-4.log`): zero permissions on both
   APKs, manifest INTERNET / NETWORK_STATE / onnxruntime hits = 0, badging
   versionCode 4 / `0.4.0-bench`, minSdk 34, targetSdk 37; all 5 assets match
   staged SHA-256; release DEX 115,764 B (v0.3.0 104,596 B) contains the grain
@@ -1792,11 +1792,10 @@ loading check, `VmHWM` or device timing exists yet; PC shim results are glue
 and parser checks only. No `app/` change; gate unchanged. Android 20 MP timing
 still requires optimization and real Nikon photos.
 
-**Recorded:** `NikonAIStudio-stagingench-harnesspp\src\main\java\com\shubhenchharness\ClassicalGrain.java`,
+**Recorded:** `NikonAIStudio-staging\bench-harness\app\src\main\java\com\shubh\benchharness\ClassicalGrain.java`,
 `ClassicalBench.java` (grain sub-blocks + helpers), `MainActivity.java`
-(harness string 0.4.0), `appuild.gradle.kts` (versionCode 4);
-`app\src\mainssets\classical-grain-golden-v1.txt`; `toolsun_bench_harness.ps1`
-(comment); `bench-harness\README.md` (v0.4.0 section),
+(harness string 0.4.0), `app\build.gradle.kts` (versionCode 4);
+`app\src\main\assets\classical-grain-golden-v1.txt`; `tools\run_bench_harness.ps1` (comment); `bench-harness\README.md` (v0.4.0 section),
 `tools\classical_bench_shim\README.md`; logs `bench-harness-build-5.log`,
 `bench-harness-verify-4.log`, `classical-bench-shim-v040.json` (+ `.log`,
 `-console.log`); staging docs `DETAIL-FINISHING-PROTOTYPE.md` §8,
@@ -1807,3 +1806,84 @@ still requires optimization and real Nikon photos.
 replace PC expectations with ART results), the grain preview-display policy
 changes the golden, or real Nikon photos require a different grain amplitude /
 seed policy.
+
+
+---
+
+## 2026-12-21 - 20.7 MP classical export feasibility: strip-streaming + parallel prototype (staging only)
+
+**Context:** The classical detail/finishing reference (`ClassicalCore` +
+`ClassicalGrain`) is full-frame float RGB (12 B/px → 248 MB per buffer at
+20.7 MP) and single-threaded. PC JVM timings extrapolated to seconds per
+filter at 20 MP, so the non-AI full-res export budget (20 MP ≤ 15 s, ~400 MB
+peak process memory) was unproven even as a PC sanity check. The S25 Ultra has
+no ADB interface (re-checked 2026-12-21 12:10: `adb devices -l` empty, no
+present Samsung/ADB PnP device, phone disconnected), so no phone run was
+possible.
+
+**Options considered:**
+1. Wait for the phone/phase gate and tune the full-frame reference later —
+   leaves the 20 MP memory/time feasibility unknown.
+2. Optimise the full-frame code in place (fuse passes, parallel loops) — still
+   needs 248 MB float RGB plus temporaries, exceeding the ~400 MB process
+   target before Bitmap/UI/JPEG overhead.
+3. Strip-streaming + fixed thread pool (chosen): process horizontal output
+   strips with the halo each stage needs, ping-ponging two 8-bit ARGB buffers,
+   reusing the frozen `ClassicalCore` ops on padded strip windows.
+
+**Decision / prototype (staging only, PC JVM 17, no `app/` change):**
+- `NikonAIStudio-staging\tools\classical_check\ClassicalStream.java`:
+  `chain(ops, src, dst, w, h, stripRows, pool)` with `detail` = deblock +
+  sharpen (amount 80, clamp5, threshold 0.6) + skin (0.35, r 4, eps 0.04);
+  `finishing` = vignette 0.15 + masked grain 1.2 (`SEED_V1`) + contrast 0.5;
+  `all` = six ops. Halos: deblock ±2 rows on a 16-px-aligned window (8/16
+  block phases preserved), sharpen ±2, skin ±8 (= 2·r), masked grain ±2 for
+  the feathered skin mask. Stages read/write 8-bit ARGB (round + clamp; the
+  reference chain quantises identically between stages). Only two full-image
+  ARGB buffers + per-strip float working sets are live.
+- `StreamCheck.java` + `tools\classical_check\README.md`: parity against the
+  full-frame reference chain on a synthetic 256×176 image — 10 sets (7 single
+  ops + 3 chains) × strip rows {1, 7, 16, 32, 64, 4096} × threads {1, 4} =
+  **120/120 PASS, all 120 bit-exact** (maxDiff 0 u8, 0 differing
+  channels/pixels; reference deterministic). Strict sets must be bit-exact;
+  skin/masked-grain sets allow ≤1 u8 on ≤n/1000 px as a float-rounding safety
+  net (none needed).
+- **20.67 MP benchmark** (synthetic 5568×3712, shared 4-core/8-thread
+  i5-10300H-class laptop, PC JVM 17 only, warm-up 1 + 2 timed runs median,
+  stripRows 16, run completed under `-Xmx384m`; 159 MB live heap after GC;
+  two ARGB buffers 78.8 MB each):
+  - detail: 1t 15,448.6 ms | 2t 9,778.3 | 4t 6,623.0 | 8t 5,423.5
+  - finishing: 1t 12,100.6 | 2t 6,195.2 | 4t 3,598.8 | 8t 2,415.1
+  - all: 1t 27,295.9 | 2t 15,245.7 | 4t 9,791.3 | 8t 7,783.5
+  - strip-height sensitivity (all, 4t): 8/16/32/64 rows = 11,295.2 / 9,668.2
+    / 9,352.9 / 8,523.6 ms (larger strips cut task overhead, raise per-worker
+    peak memory).
+  - per-op medians (stripRows 16, 1t → 4t): deblock 2,396.6 → 1,412.4 ms;
+    sharpen 8,844.7 → 2,581.0; skin 4,687.0 → 2,066.4; vignette 4,981.0 →
+    1,289.1; masked grain 1,824.2 → 584.6; unmasked grain 756.2 → 202.7;
+    contrast 5,120.2 → 1,756.4.
+- Evidence: `logs\classical-stream-check.json` (21,800 B, SHA-256
+  `916e89cfcd7599ccaf78dde37a3391404d6635cd2fc7aa5780d05913d7ea37a3`), `.log`,
+  `-console.log`; staging docs `docs\DETAIL-FINISHING-PROTOTYPE.md` §8c/§9,
+  `docs\SCOPE-ADDITIONS-RESEARCH.md` §3b, `models\README.md`.
+
+**Not claimed:** PC JVM only, synthetic input, no ART/Android, no JPEG encode
+or Bitmap decode/I/O, no real-photo content, no thermal/cancellation test; it
+does not prove the phone 20 MP ≤ 15 s budget or the ~400 MB process peak (the
+benchmark is JVM heap, not process RSS). Single-thread misses ≤ 15 s even on
+PC; 4-thread strip streaming fits only on PC. A leaner/fused Kotlin port,
+memory/speed tuning (bigger strips, fusion, parallel deblock/sharpen rows),
+ART measurement on the S25 Ultra and possibly AGSL/GPU remain required. No
+`app/` change; Phase 2 gate unchanged.
+
+**Recorded:** `NikonAIStudio-staging\tools\classical_check\ClassicalStream.java`,
+`StreamCheck.java`, `README.md`, `tools\classical_check\out\`, logs
+`classical-stream-check.json` (+ `.log`, `-console.log`); staging docs
+`docs\DETAIL-FINISHING-PROTOTYPE.md` §8c/§9,
+`docs\SCOPE-ADDITIONS-RESEARCH.md` §3b, `models\README.md`; project
+`docs\STATUS.md`, `docs\ROADMAP.md`.
+
+**Revisit if:** the phone connects (Phase 1 proof + harness v0.4.0 first), or
+when implementing the Kotlin detail/finishing engine once the phase gate opens
+(use the `ClassicalStream` parity cases + strip timings as the baseline), or
+if 20 MP export budgets require GPU/AGSL or fused passes.

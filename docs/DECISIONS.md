@@ -1663,3 +1663,68 @@ expect `classical.golden.allPass=true` 14/14 + `classical.selfTests.allPass=true
 8/8; inspect ART `msPerMP`/projection vs the ≤15 s export budget), the
 classical section errors/OOMs on device, or the phase gate opens (use these
 golden vectors for the Kotlin port parity tests).
+
+---
+
+## 2026-12-21 - Grain RNG/seeding policy: counter-based SplitMix64 + 4-uniform CLT, skin-masked, tile-exact (staging only)
+
+**Context:** The classical prototype passed `filmGrain` an injected NumPy
+noise plane, so the production grain RNG/seed policy was still open. Grain runs
+at 20 MP export time, must be deterministic across preview/export and JVM/ART,
+must not depend on tile/thread order, and must add zero texture on skin
+("no artificial skin texture added"). The S25 Ultra is connected only as
+MTP + Modem (USB debugging not active), so no phone work was possible.
+
+**Options considered:**
+1. Stateful PRNG seeded per tile or per pass - output depends on tile split and
+   traversal order; preview/export drift. Rejected.
+2. True Gaussian via Box-Muller/`Math.log`/`cos` - transcendental functions can
+   differ by 1 ulp between JVM and ART; slower. Rejected for the reference.
+3. Counter-based SplitMix64 hash of `(x, y, seed)` + 4 XOR-domain uniform
+   streams + 4-uniform CLT (variance 1, bounded +-sqrt(12), excess kurtosis
+   -0.3) - chosen: integer/float-only, stateless, bit-reproducible, no plane
+   needed for tiled export.
+
+**Decision:**
+- New staging reference `tools\classical_check\ClassicalGrain.java`; default
+  seed `SEED_V1 = 0x4E494B4F4E5F4752` ("NIKON_GR"); per-image seed optional,
+  preview and export must share it.
+- `filmGrainTiled` uses global pixel coordinates; `filmGrainMasked`/tiled
+  multiply the grain delta by `(1 - skinMask)` (mask=1 -> exactly zero change;
+  mask=0/null -> bit-identical to frozen `ClassicalCore.filmGrain`).
+- Independent numpy mirror `tools\make_grain_golden.py` ->
+  `logs\classical-grain-golden-v1.txt` (121,284 B, 4 cases, SHA-256
+  `7ffb60a570ba196ac4ba20ae76d349a4bdd5305674a45bac3ca0e4410822f7b4`);
+  verifier `GrainCheck.java`.
+- Results (JVM 17, staging only): golden **4/4 PASS** (max noise diff
+  0.00000006, max grain diff 0.000053 u8); self-tests **10/10 PASS** (tiling
+  tiles 1/7/16/37/64/4096 bit-exact with/without mask; distribution on
+  256x256 mean 0.0032, std 1.0006, min -3.223, max 3.158, excess kurtosis
+  -0.2954, lag-1 -0.0021/-0.0011; mask=1 region 0/192 changed vs non-skin
+  216/216 and feather 552/552).
+- PC JVM timing sanity (1280x960 single-thread, 2 warm-up + 3 median; NOT
+  ART, NOT 20 MP): noise plane 8.62 ms (7.01 ms/MP; 4.69 MiB plane), apply
+  with plane 17.84 ms (14.52 ms/MP), tiled 256 on-the-fly 26.85 ms
+  (21.85 ms/MP, linear 20 MP projection 0.44 s), tiled+mask 25.12 ms
+  (20.45 ms/MP, 0.41 s). Tiled(256) equals plane output bit-exactly.
+- Preview note: a downscaled preview (<=2048 px) has different pixel
+  coordinates -> statistically similar grain, not pixel-identical; how preview
+  displays grain is still a product decision.
+
+**Not claimed:** no ART/phone parity or timing, no 20 MP measurement, no
+Kotlin/Android implementation, no real Nikon photos, no `app/` change, gate
+unchanged. Preview-display policy, fused/parallel optimization, Kotlin port
+and phone verification remain open/gated.
+
+**Recorded:** `NikonAIStudio-staging\tools\classical_check\ClassicalGrain.java`,
+`GrainCheck.java`, `tools\make_grain_golden.py`; logs
+`classical-grain-golden-v1.txt`, `classical-grain-golden-meta.json`,
+`classical-grain-check.json` (+ `.log`, `-console.log`), `make-grain-golden.log`;
+staging docs `DETAIL-FINISHING-PROTOTYPE.md` §8b,
+`SCOPE-ADDITIONS-RESEARCH.md` §3b, `models\README.md`; project `STATUS.md`,
+`ROADMAP.md`.
+
+**Revisit if:** the harness/phone is updated to verify ART parity for
+`ClassicalGrain`, a real Nikon grain amount/seed policy is chosen, a reviewer
+wants true-Gaussian tails instead of bounded CLT-4, or the Kotlin detail engine
+port begins.

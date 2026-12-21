@@ -1627,6 +1627,21 @@ existing harness rather than build another app.
   - Size math: **32,370,429 B (~30.87 MiB)** left under the 150 MB cap.
     `SCOPE-ADDITIONS-RESEARCH.md` budget table/§5 corrected from the old "not
     yet built" size-sum row to the actual v0.2.0/v0.3.0 release harness sizes.
+- **Desktop shim pre-check (2026-12-21):** because `ClassicalBench` is Android
+  code (assets/Log/org.json), its unmodified source was compiled against tiny
+  desktop stubs (`tools\classical_bench_shim\src`: `android.content.Context`/
+  `AssetManager`, `android.util.Log`, `BenchUtil.LogSink`/`fmt`/`vm`, minimal
+  `org.json`) together with the real `ClassicalCore.java`, and run on JVM 17
+  with the real 1.8 MB golden asset. Result: **`golden` 14/14 PASS** (max
+  0.000124 u8, 0 mask mismatches, `parseRunMs=322`), **`selfTests` 8/8 PASS**
+  (clamp5 0.0000 vs naive 41.122 u8), no `goldenError`/`selfTestsError`/
+  `timingsError`. Shim timings (PC only, sanity): primary 1280×960 ms/MP —
+  deblock 22.0, sharpen a40/a80 clamp5 301.0/301.3, a80 naive 210.2, skin 0.35
+  88.9, vignette 0.15 129.9, grain 1.2 7.3, contrast 0.5 136.5; scaling
+  1600×1200 ms/MP — deblock 20.9, sharpen a80 clamp5 305.0, skin 92.9. This
+  validates the parser, case dispatch, self-test assertions and JSON assembly
+  without a phone; it does not test ART, R8-minified runtime, Android asset
+  loading or device timing.
 - **Not claimed:** no ART golden/self-test result or device timing exists yet;
   timings on the phone could be much slower than the PC JVM reference, and the
   20 MP projection is not a measured export. RNG/seeding policy for grain,
@@ -1636,10 +1651,12 @@ existing harness rather than build another app.
 **Recorded:** `NikonAIStudio-staging\bench-harness\app\src\main\java\com\shubh\benchharness\ClassicalBench.java`,
 `ClassicalCore.java`, asset `classical-golden-v1.txt`, `MainActivity.java`
 (section 8), `app\build.gradle.kts` (versionCode 3), `tools\run_bench_harness.ps1`
-(comment); `bench-harness\README.md`; `docs\DETAIL-FINISHING-PROTOTYPE.md` §8,
-`SCOPE-ADDITIONS-RESEARCH.md` §2/§3b/§5/§6; logs
-`bench-harness-build-4.log`, `bench-harness-verify-3.log`; project
-`docs\STATUS.md`, `docs\ROADMAP.md`.
+(comment); `tools\classical_bench_shim\` (src + README); `bench-harness\README.md`;
+`docs\DETAIL-FINISHING-PROTOTYPE.md` §8, `SCOPE-ADDITIONS-RESEARCH.md`
+§2/§3b/§5/§6, `models\README.md`; logs
+`bench-harness-build-4.log`, `bench-harness-verify-3.log`,
+`classical-bench-shim.json`, `classical-bench-shim.log`,
+`classical-bench-shim-console.log`; project `docs\STATUS.md`, `docs\ROADMAP.md`.
 
 **Revisit if:** the S25 Ultra connects (run `run_bench_harness.ps1` v0.3.0;
 expect `classical.golden.allPass=true` 14/14 + `classical.selfTests.allPass=true`

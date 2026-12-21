@@ -358,6 +358,17 @@ OOM, cancellable. Before implementation:
     (NAFNet, MI-GAN, Real-ESRGAN, golden) match staged SHA-256; R8 DEX keeps
     `classical-golden-v1.txt` / `CLASSICAL-GOLDEN` / self-test strings. Size
     math: **32,370,429 B (~30.87 MiB)** left under the 150 MB cap.
+  - **Desktop shim pre-check (2026-12-21):** exact harness `ClassicalCore` +
+    `ClassicalBench` compiled unchanged against tiny stubs
+    (`tools\classical_bench_shim\`) on JVM 17 with the real 1.8 MB asset →
+    `golden` **14/14** (max diff 0.000124 u8, 0 mask mismatches,
+    `parseRunMs=322`), `selfTests` **8/8** (clamp5 0.0000 vs naive 41.122 u8),
+    no error keys; shim timings (PC only, 1280×960 ms/MP): deblock 22.0,
+    sharpen a40/a80 clamp5 301.0/301.3, naive 210.2, skin 88.9, vignette
+    129.9, grain 7.3, contrast 136.5 (scaling 1600×1200: deblock 20.9,
+    sharpen a80 clamp5 305.0, skin 92.9). Proves parser/glue/self-tests only;
+    ART/R8 runtime still unmeasured. Evidence: `logs\classical-bench-shim.json`
+    (+ `.log`, `-console.log`), `tools\classical_bench_shim\README.md`.
   - Caveat: **not run on a phone**; ART golden/self-test results and timings
     are unmeasured. Build log `logs\bench-harness-build-4.log`, verify
     `logs\bench-harness-verify-3.log`; docs

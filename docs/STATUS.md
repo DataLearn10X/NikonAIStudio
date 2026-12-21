@@ -31,11 +31,13 @@ model passing review (see "Phase 2 gate" below).
 re-checked 2026-12-21 — no Samsung/ADB device and no unknown USB error device
 in `Get-PnpDevice` this time), so no phone evidence can be collected yet.
 Staging-only work continues meanwhile. Latest
-confirmed green CI: run `50648381218` (commit `c9e36d1`, classical finishing
-JVM reference + golden vectors record — staging only). Earlier green: run
-`50647109889` (commit `5b2bc08`, classical Tier 1–2 extras PC prototype
-record); run `50644376501` (commit `759d0be`, staging bench-harness v0.2.0
-record — MI-GAN ROI mode + Real-ESRGAN 2x tile screen).
+confirmed green CI: run `50736363716` (commit `67a3e42`, staging bench-harness
+v0.3.0 classical parity + ART timing record — staging only). Earlier green:
+run `50648381218` (commit `c9e36d1`, classical finishing JVM reference +
+golden vectors record); run `50647109889` (commit `5b2bc08`, classical
+Tier 1–2 extras PC prototype record); run `50644376501` (commit `759d0be`,
+staging bench-harness v0.2.0 record — MI-GAN ROI mode + Real-ESRGAN 2x tile
+screen).
 
 ## Phase 1 Definition of Done checklist
 

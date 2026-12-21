@@ -1728,3 +1728,82 @@ staging docs `DETAIL-FINISHING-PROTOTYPE.md` §8b,
 `ClassicalGrain`, a real Nikon grain amount/seed policy is chosen, a reviewer
 wants true-Gaussian tails instead of bounded CLT-4, or the Kotlin detail engine
 port begins.
+
+---
+
+## 2026-12-21 - Staging benchmark harness v0.4.0: deterministic grain golden + self-tests + ART timing (staging only)
+
+**Context:** The deterministic grain policy (`ClassicalGrain`, 2026-12-21) was
+verified only on the desktop JVM; bench-harness v0.3.0 bundled `ClassicalCore`
++ the 14-case classical golden, but grain was not in the harness, so no ART
+parity or timing could be collected on the phone. The Galaxy S25 Ultra is
+connected at most as MTP + Modem (no ADB interface; re-checked 2026-12-21
+11:43, phone disconnected, `adb devices -l` empty), so no phone run was
+possible.
+
+**Decision:** extend section 8 `classical` in the staging bench-harness to
+v0.4.0 (versionCode 4, `0.4.0-bench`) with three isolated sub-blocks after
+`timings`:
+- `grainGolden` - parses bundled `classical-grain-golden-v1.txt` (121,284 B,
+  SHA-256 `7ffb60a570ba196ac4ba20ae76d349a4bdd5305674a45bac3ca0e4410822f7b4`)
+  and runs all 4 cases on ART (noise 37x29 / 64x48, grain 40x24 sigma 1.2
+  masked/unmasked; tolerance 0.0001 noise / 0.01 u8 grain; each grain case also
+  checks `filmGrainTiled(tile=7)` is bit-identical to full-plane output).
+- `grainSelfTests` - 10 checks ported from `GrainCheck.java` (determinism, seed
+  change, tiling 1/7/16/37/64/4096 with/without mask, sigma=0, mask=1 zero
+  grain, mask=0/null == `ClassicalCore.filmGrain`, linear attenuation,
+  distribution 256x256, skin/non-skin/feather behaviour, uniform range/mean).
+- `grainTimings` - 320x240 masked tiled-256 vs plane equivalence check, then
+  1280x960 single-thread 2 warm-up + 3 timed runs (median) for
+  `noisePlaneGen`, `grainApplyPlaneNoMask`, `grainTiledNoMask_tile256`,
+  `grainTiledMasked_tile256` with `msPerMP` and a clearly-labelled linear
+  `linear20MPProjectionSec` (not a 20 MP measurement).
+New harness file `ClassicalGrain.java` is the staging reference + package line
+(149 vs 147 lines); `ClassicalCore.java` unchanged; runner timeout stays 25
+min.
+
+**Results (staging only):**
+- Desktop shim pre-check of the exact v0.4.0 glue (JVM 17,
+  `tools\classical_bench_shim\`): old golden 14/14 (max 0.000124 u8,
+  `parseRunMs=165`), old self-tests 8/8; `grainGolden` 4/4 (`parseRunMs=24`,
+  max noise diff 0.00000006, max grain diff 0.000053406 u8, both
+  `tiledEqualsFull=true`); `grainSelfTests` 10/10; `tiled256EqualsPlaneMasked`
+  = true; no `*Error` keys. Shim grain timing sanity (PC only, 1280x960):
+  noise plane 10.06 ms (8.19 ms/MP), plane apply no-mask 10.61 ms
+  (8.63 ms/MP), tiled 256 no-mask 19.65 ms (15.99 ms/MP, linear 20 MP 0.32 s),
+  tiled 256 masked 21.59 ms (17.57 ms/MP, 0.35 s). Evidence
+  `logs\classical-bench-shim-v040.json` (+ `.log`, `-console.log`).
+- Build `logsench-harness-build-5.log`: BUILD SUCCESSFUL in 1m 10s (80
+  tasks). Debug APK 120,738,816 B (115.15 MiB), SHA-256
+  `a1d8f57a91561cf0a109bfff6d77b1ad515e58937ffea8b5a570dd23afeb2612`.
+  R8 release APK 117,691,097 B (112.24 MiB), SHA-256
+  `6e7a8f145d7b86f6e6b6eb1bbcde707e573080abea824760c5c4ec0f7898dffa`
+  (+61,526 B vs v0.3.0), v2-signed (staging debug key), `arm64-v8a` only.
+- Offline checks (`logsench-harness-verify-4.log`): zero permissions on both
+  APKs, manifest INTERNET / NETWORK_STATE / onnxruntime hits = 0, badging
+  versionCode 4 / `0.4.0-bench`, minSdk 34, targetSdk 37; all 5 assets match
+  staged SHA-256; release DEX 115,764 B (v0.3.0 104,596 B) contains the grain
+  asset/string keys.
+- Size math: release harness 117.69 MB -> 32,308,903 B (~30.81 MiB) left under
+  the 150 MB cap.
+
+**Not claimed:** no ART/phone result, R8-minified runtime check, Android asset
+loading check, `VmHWM` or device timing exists yet; PC shim results are glue
+and parser checks only. No `app/` change; gate unchanged. Android 20 MP timing
+still requires optimization and real Nikon photos.
+
+**Recorded:** `NikonAIStudio-stagingench-harnesspp\src\main\java\com\shubhenchharness\ClassicalGrain.java`,
+`ClassicalBench.java` (grain sub-blocks + helpers), `MainActivity.java`
+(harness string 0.4.0), `appuild.gradle.kts` (versionCode 4);
+`app\src\mainssets\classical-grain-golden-v1.txt`; `toolsun_bench_harness.ps1`
+(comment); `bench-harness\README.md` (v0.4.0 section),
+`tools\classical_bench_shim\README.md`; logs `bench-harness-build-5.log`,
+`bench-harness-verify-4.log`, `classical-bench-shim-v040.json` (+ `.log`,
+`-console.log`); staging docs `DETAIL-FINISHING-PROTOTYPE.md` §8,
+`SCOPE-ADDITIONS-RESEARCH.md` §2/§3b/§5, `models\README.md`; project `STATUS.md`,
+`ROADMAP.md`.
+
+**Revisit if:** a phone ADB connection becomes available (run the harness and
+replace PC expectations with ART results), the grain preview-display policy
+changes the golden, or real Nikon photos require a different grain amplitude /
+seed policy.

@@ -37,11 +37,12 @@ Staging-only work continues meanwhile: latest is the 20.7 MP classical
 strip-streaming + parallel PC prototype (`ClassicalStream`/`StreamCheck`,
 parity 120/120 bit-exact; 4 threads 6.62 s detail / 9.79 s all six ops under a
 384 MB heap on synthetic 5568×3712 — PC only, phone ≤15 s export unproven).
-Latest confirmed green CI: run `50741736305` (commit `fdaee07`,
-bench-harness v0.4.0 deterministic grain parity/timing record - staging only).
-Earlier green: run `50742026196` (commit `3159fec`, CI record for v0.4.0);
-its recorded run `50740258916` (commit `257ee96`, CI record for the grain
-reference); its recorded run `50739972024` (commit `4f7e9c5`, deterministic
+Latest confirmed green CI: run `50745280466` (commit `fc95686`, 20.7 MP
+classical strip-streaming + parallel prototype record - staging only).
+Earlier green: run `50741736305` (commit `fdaee07`, bench-harness v0.4.0
+deterministic grain parity/timing record); run `50742026196` (commit
+`3159fec`, CI record for v0.4.0); run `50740258916` (commit `257ee96`, CI
+record for the grain reference); its recorded run `50739972024` (commit `4f7e9c5`, deterministic
 grain RNG + skin-masked grain reference); run `50737400340` (commit `e8a69c7`,
 desktop shim pre-check of bench-harness v0.3.0 classical glue); run
 `50736363716` (commit `67a3e42`, staging bench-harness v0.3.0 classical parity

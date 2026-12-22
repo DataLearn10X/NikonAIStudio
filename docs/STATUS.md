@@ -43,10 +43,11 @@ collapses to 0.12x at 480x600 from 8-bit rounding; box/Lanczos 32/32 within
 ±25%; `ClassicalGrain.previewSigma` + `GrainCheck` 4/4 golden + 11/11
 self-tests; PC only, bilinear/low-sigma/Kotlin/ART/phone open; not bundled in
 the already-built harness v0.5.0 snapshot). No `app/` change.
-Latest confirmed green CI: run `50986441148` (commit `5998b8f`,
-bench-harness v0.5.0 stream parity/timing record - staging only).
-Earlier green: run `50745280466` (commit `fc95686`, 20.7 MP classical
-strip-streaming + parallel prototype record); run `50741736305` (commit
+Latest confirmed green CI: run `50990577561` (commit `82a9fcf`,
+downscaled-preview grain display sigma policy record - staging only).
+Earlier green: run `50986441148` (commit `5998b8f`, bench-harness v0.5.0
+stream parity/timing record); run `50745280466` (commit `fc95686`, 20.7 MP
+classical strip-streaming + parallel prototype record); run `50741736305` (commit
 `fdaee07`, bench-harness v0.4.0 deterministic grain parity/timing record);
 run `50742026196` (commit `3159fec`, CI record for v0.4.0); run `50740258916` (commit `257ee96`, CI
 record for the grain reference); its recorded run `50739972024` (commit `4f7e9c5`, deterministic

@@ -1967,3 +1967,89 @@ Phase 2 gate unchanged.
 or when implementing the Kotlin detail/finishing engine once the phase gate
 opens (use the `streamParity` cases + `streamTimings` numbers as the baseline),
 or if 20 MP export budgets require GPU/AGSL or fused passes.
+
+
+---
+
+## 2026-12-22 - Downscaled-preview grain display sigma law (PC study + reference, staging only)
+
+**Context:** The deterministic export grain policy (2026-12-21 entry) left the
+downscaled-preview display policy open. A ≤2048 px preview has different pixel
+coordinates, so grain cannot be pixel-identical. Keeping export sigma at
+preview resolution makes grain look ~scale× too strong; plain continuous
+σ/s scaling gets erased by 8-bit rounding at high downscale. Once the harness
+v0.5.0 was built (phone still absent at 2026-12-22 11:57; `adb devices -l`
+empty, no present Samsung/ADB device), a real preview proxy was needed at
+reference level without touching `app/`.
+
+**Study:** `tools\eval_grain_preview.py` + `tools\eval_grain_preview_policy.py`
+(PC numpy, staging only): 5 public non-Nikon stills (Obama 2687×3356; RNI15
+Audrey 700×480, Flowers 500×375, Window 400×400, Singer 300×480) × preview
+long edges 180–2048 (clamped) × BOX/BILINEAR/LANCZOS = **48 cases**, export
+sigma 1.2. Target = `uint8(downscale(full-res grained export)) -
+uint8(downscale(full-res ungrained export))`; candidate = grain added at
+preview resolution to downscaled base with preview-resolution YCbCr skin mask
+(`boxMean r=2` feather), same seed, non-skin pixels only, `floor(x+0.5)` 8-bit
+rounding. RNG vector mirror equals the scalar helper exactly on both check
+planes (max diff 0).
+
+**Decision:** Adopt the reference law `sigma_preview = exportSigma * s^-0.55`
+for `s = sourceLongEdge / previewLongEdge > 1`, identity when preview ≥
+source (never upscale-grain). `ClassicalGrain.PREVIEW_SIGMA_EXPONENT = 0.55`
+and `ClassicalGrain.previewSigma(...)` validate finite non-negative sigma and
+long edges ≥1. Same seed (`SEED_V1` by default) and preview-resolution skin
+mask remain mandatory; skin-core pixels still get zero grain. Preview
+downscaling should be area/Lanczos-like; BILINEAR-target cases run lower and
+are not the calibration baseline.
+
+**Numbers (RMS ratio candidate/target on non-skin, 48 cases):**
+- naive σ: mean 1.539, range 1.00–2.45, 10/48 within ±20%, mean abs log 0.403;
+- σ/s: mean 0.870, range 0.12–1.38, 34/48 within ±20% but collapses at high
+  scale (Obama 480×600 = 0.12×) because sub-0.5 deltas round away; mean abs
+  log 0.288;
+- grid-best sigma averages 1.30× (box) / 1.25× (Lanczos) / 1.06× (bilinear)
+  the σ/s prediction;
+- sqrt (p=0.50): mean 1.152, mean abs log 0.138, 31/48 within ±20%;
+- **chosen p=0.55:** mean 1.119, mean abs log 0.121, 33/48 within ±20%,
+  42/48 within ±30%, range 0.85–1.44 overall; BOX mean 1.031, LANCZOS 1.070,
+  BILINEAR 1.258; BOX+LANCZOS 32/32 within ±25% (range 0.849–1.239, 29/32
+  within ±20%);
+- p=0.60 gave box 1.001 / Lanczos 1.039 / bilinear 1.223, mean abs log 0.115,
+  but under-scales the highest preview (Obama 600 box/Lanczos ~0.75). p=0.55
+  keeps box+Lanczos all within ±25% and is the chosen simple exponent.
+
+**Reference verification:** `GrainCheck` recompiled clean with
+`-Xlint:all`; golden **4/4**, self-tests **11/11** (new
+`preview_sigma_policy`: 3356→2048 = 0.9145567, 3356→600 = 0.4655458,
+1000→500 = 0.8196242, identity/upscale = 1.2, zero = 0.0, invalid inputs
+rejected), overallPass=true. Evidence:
+`logs\grain-preview-policy-pc-eval.json` (174,219 B, SHA-256
+`7487c3fec70bbc3e3105f6264a12dc6be2337678bc97d599bfe15bca50cb41b6`),
+`logs\grain-preview-policy-fit.json` (164,363 B, SHA-256
+`efc24937ad0994767454dbc4334fe5bd9a20363cdf29863c7e206ac0adf9d781`),
+`logs\classical-grain-check.json` (4,134 B, SHA-256
+`2f0a05b1bc4ff92d389feea37c9bfeb055b9b6e9f06c8fefb6e03bb2f339b811`) + `.log`s.
+
+**Not claimed:** PC numpy amplitude statistics only; 5 non-Nikon stills; single
+export sigma 1.2; no Kotlin/Android preview pipeline, Bitmap decode/resample/
+display gamma, ART/phone timing, or real Nikon visual verdict. Low export-sigma
+slider values, bilinear preview resampling and the final lens-finishing
+preset/UI are open. No `app/` change; Phase 2 gate unchanged. The already-built
+staging harness v0.5.0 APK bundles the earlier `ClassicalGrain` snapshot without
+`previewSigma` (grain self-tests remain 10/10) and was not rebuilt.
+
+**Recorded:** `NikonAIStudio-staging\tools\eval_grain_preview.py`,
+`tools\eval_grain_preview_policy.py`, `tools\classical_check\ClassicalGrain.java`,
+`tools\classical_check\GrainCheck.java`, `tools\classical_check\README.md`,
+`logs\grain-preview-policy-pc-eval.json` (+ `.log`),
+`logs\grain-preview-policy-fit.json` (+ `.log`),
+`logs\classical-grain-check.json` (+ `.log`);
+`docs\DETAIL-FINISHING-PROTOTYPE.md` §8b/§8d/§9,
+`docs\SCOPE-ADDITIONS-RESEARCH.md` §1/§3b, `models\README.md`; project
+`docs\STATUS.md`, `docs\ROADMAP.md`.
+
+**Revisit if:** the phone connects (run harness v0.5.0; preview law not yet in
+that APK), or when implementing the Kotlin/Android preview/grain engine after
+the phase gate (pin the Android preview resampler, test bilinear/low-sigma
+presets, real Nikon photos), or if lens-finishing presets expose arbitrary
+sigma values.

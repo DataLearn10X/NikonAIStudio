@@ -44,10 +44,12 @@ within ±30%, zero-ratio 0/224. `ClassicalGrain.previewExponent/previewSigma`
 + `GrainCheck` 4/4 golden + 11/11 self-tests; PC only, bilinear and σ outside
 0.2–1.5/Kotlin/ART/phone open; not bundled in the already-built harness v0.5.0
 snapshot. No `app/` change.
-Latest confirmed green CI: run `50990949534` (commit `d78098a`,
-CI record for the preview grain policy docs - staging only).
-Earlier green: run `50990577561` (commit `82a9fcf`, downscaled-preview grain
-display sigma policy record); run `50986441148` (commit `5998b8f`,
+Latest confirmed green CI: run `51122119756` (commit `15c7b3e`, adaptive
+preview grain exponent sweep docs - staging only).
+Earlier green: run `50991284396` (commit `d852a8d`, CI record for the preview
+grain policy docs); run `50990949534` (commit `d78098a`, its recorded green
+run); run `50990577561` (commit `82a9fcf`, downscaled-preview grain display
+sigma policy record); run `50986441148` (commit `5998b8f`,
 bench-harness v0.5.0 stream parity/timing record); run `50745280466`
 (commit `fc95686`, 20.7 MP classical strip-streaming + parallel prototype record); run `50741736305` (commit
 `fdaee07`, bench-harness v0.4.0 deterministic grain parity/timing record);

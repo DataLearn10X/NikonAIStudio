@@ -2151,3 +2151,72 @@ not in that APK), or when implementing the Kotlin/Android preview resampler/grai
 engine after the gate (pin the Android resampler, validate bilinear and export
 σ outside 0.2–1.5, test real Nikon photos), or if lens-finishing presets change
 the grain slider range.
+
+
+---
+
+## 2026-12-22 - Preview grain resampler-sensitivity sweep: BILINEAR + BICUBIC (staging only; law unchanged)
+
+**Context:** The adaptive preview grain law from the previous 2026-12-22 entry
+was calibrated on BOX + LANCZOS downscale targets, with BILINEAR excluded as
+off-law. Phone still absent (re-checked 2026-12-22 23:11; `adb devices -l` /
+`adb mdns services` empty, no present Samsung/ADB USB device). To decide
+whether the law needed resampler-specific handling, the two remaining PIL
+filters were swept on the same 5 public non-Nikon stills, 16 preview long
+edges 180–2048, export σ 0.2–1.5 → 224 cases (112 per filter).
+
+**Finding:** BICUBIC is close to the adaptive law (mean 1.073, abs log 0.100,
+96/112 within ±20%, 109/112 within ±30%, range 0.756–1.318). BILINEAR remains
+off-law (mean 1.199, abs log 0.180, 57/112 within ±20%, 85/112 within ±30%,
+range 0.820–1.497; per-σ means 1.13–1.27), consistent with a separable
+triangle downscale carrying ≈1.22× more noise std than a box (Σw² ≈ 2/(3s) vs
+1/s). Stronger adaptive slopes (0.80/0.90/1.00, cap 1.00) reduce BILINEAR mean
+to 1.127/1.099/1.075 and ±20% to 74/79/79 of 112 but collapse at large scale
+factors because preview grain drops below the 8-bit change threshold (Obama
+480×600 s=5.59 σ=1.5: 0.346/0.284/0.260 vs 0.820 for the current law) and
+cannot fix Flowers at s≈1–1.6.
+
+**Decision:** Keep the adaptive reference law unchanged:
+`p(σ)=clamp(0.60*(σ−0.30),0,0.75)`, `sigma_preview=σ/s^p(σ)` (identity at
+s≤1 or σ≤0.30). Keep BILINEAR documented as off-law; pin the planned Android
+preview resampler to an area/Lanczos-like path (or recalibrate on device) and
+calibrate against the actual S25 Ultra resampler. No `ClassicalGrain` /
+`GrainCheck` change; no `app/` change.
+
+**Numbers:** BICUBIC adaptive A mean 1.073, abs log 0.100, 96/112 ±20%,
+109/112 ±30%, range 0.756–1.318; baselines naive 1.317/0.266/53/112 ±20%,
+scaled 0.632/0.487/51/112 ±20% with 18 zero-ratio. BILINEAR adaptive A mean
+1.199, abs log 0.180, 57/112 ±20%, 85/112 ±30%, range 0.820–1.497; naive
+1.469/0.354/31/112 ±20%, scaled 0.705/0.454/48/112 ±20% with 18 zero-ratio.
+Combined 4-filter 448 cases (shared policies): naive mean 1.323, abs log
+0.270, 200/448 ±20%; scaled mean 0.632, abs log 0.493, 72 zero-ratio,
+195/448 ±20%; adaptive A mean 1.080, median 1.055, abs log 0.108, 353/448
+(78.8%) ±20%, 417/448 (93.1%) ±30%, zero-ratio 0/448, range 0.716–1.497.
+Candidate RMS helper self-check diff 0.000e+00 against `q_u8`.
+
+**Evidence:** `logs\grain-preview-resampler-sweep.json` (317,745 B, SHA-256
+`6047ad170059c2119f4f5a74feb14ad9eef9aa0884b04851ebb0bfd03af72836`), `.log`
+(2,865 B, SHA-256
+`e9025e1a3b240312fbf4df1827d36590d200662e8f8ac89c8cc4d6ae104c5283`);
+script `tools\eval_grain_preview_resampler_sweep.py` (76.3 s). Companion
+BOX+LANCZOS evidence from the previous entry unchanged.
+
+**Not claimed:** PC numpy amplitude statistics only; 5 public non-Nikon stills;
+synthetic preview grid; single seed; no Kotlin/Android preview pipeline, no
+ImageDecoder/Skia resampler, no Bitmap decode/display gamma, no ART/phone
+timing, no real-photo visual verdict. Image-level spread is systematic
+(Flowers high for every filter, Obama 480×600 low at σ=1.5). Export σ outside
+0.2–1.5 and an independent validation set remain open. Harness v0.5.0 snapshot
+unchanged (no `previewSigma`, grain self-tests 10/10). No `app/` change;
+Phase 2 gate unchanged.
+
+**Recorded:** `NikonAIStudio-staging\tools\eval_grain_preview_resampler_sweep.py`,
+`logs\grain-preview-resampler-sweep.json` (+ `.log`),
+`docs\DETAIL-FINISHING-PROTOTYPE.md` §8b/§8e/§8f/§9,
+`docs\SCOPE-ADDITIONS-RESEARCH.md` §3b, `models\README.md`,
+`tools\classical_check\README.md`; project `docs\STATUS.md`, `docs\ROADMAP.md`.
+
+**Revisit if:** the phone connects (harness v0.5.0 does not include
+`previewSigma`), or when implementing the Android preview resampler/grain
+engine after the gate (pin area/Lanczos-like resampling, measure the platform
+`ImageDecoder` output, validate export σ outside 0.2–1.5 on real Nikon photos).

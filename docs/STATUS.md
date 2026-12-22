@@ -25,25 +25,32 @@ model passing review (see "Phase 2 gate" below).
 | Phase 3 | Not started | Rule-based Director, scene classification, clipping/noise/sharpness, skin-tone protection, highlight/shadow recovery, recommendations + override |
 | Phase 4 | Not started | 5 presets, batch editing, advanced export, AI 2x upscale (≤ 12 MP, ≤ 60 s), experimental 4x; staging PC eval of Real-ESRGAN + streaming tile/strip 2x prototype (2026-12-18: synthetic tile-256 PSNR 63.3 dB vs full-image ref; 5-still real-photo seam test interior bit-identical; aligned partial edge-tile variant removes replicate-pad edge error: max diff 2–9 u8 vs 12–181, edge >10 u8 0% on all 5, PSNR 57.2–67.9 dB, faster on small images; model smooths noisy flower grain; 12 MP PC tile-256 **measured** 349.0 s / 629.4 s vs earlier 323.6 s extrapolation and 60 s budget; tile-512 12 MP measured 426.0 s, 458.7 MiB peak working set; 256.9 MiB logical buffers - on-device unproven) |
 | Phase 5 | Not started | 30-photo Nikon Z50 II test set (0/30), Samsung comparison, airplane-mode test, battery/thermal/memory tests, final signed release, rollback docs |
-| User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes; mask-sanity guardrail prototype 2026-12-18 (reject empty/<5%, >85%, fragmented largest <80% or bbox fill <35%; warn holes/>70%): 7/7 self-tests, 15/15 expected decisions on 15 masks (10 accepted, 3 warnings, 5 catastrophic rejected) — structural safety only, not quality; preview/toggle/default OFF still required. AI 2x: Real-ESRGAN PC eval + streaming tile/strip prototype + real-photo seam test + aligned partial edge-tile variant 2026-12-18 (tile 256 provisional, 32 px overlap, cosine feather blend, fixed carries; 17/17 planner self-tests; synthetic 1024x768→2048x1536 PSNR 63.305 dB vs full-image ref, mean diff 0.027 u8; 5 real stills vs full-image ref 37.29–63.67 dB with replicate-pad edge tiles, interior bit-identical; aligned partial edge tiles (no padding, dynamic H/W) improve to 57.24–67.91 dB / max 2–9 u8 / 0 edge pixels >10 u8 on all 5, seams 0.15–0.80 u8, and run faster on small images; logical 12 MP→48 MP buffers 256.9 MiB; PC 12 MP tile-256 measured runs 349.0 s (5.8 min) / 629.4 s (10.5 min) vs earlier 323.6 s extrapolation and 60 s budget; PC only, no ground truth, on-device + real Nikon photos pending). People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB); real-photo tests show only small/simple objects work and full-res ROI + paste-back prototype with draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier verdicts (6 accepted, 4 rejected; 1.42–1.61 s/crop PC; outside-ROI untouched, feather halo max 2 u8) → still only a "small object cleanup" candidate. **User scope decision 2026-12-20: option (a) — scoped strictly as guardrailed "Small Object Cleanup" (MI-GAN, separate post-Phase 5 Generative Lab, NOT a people remover; no LaMa-class package now).** Classical Tier 1–2 extras PC prototype done 2026-12-20 (staging only, no app code): boundary JPEG deblock (+0.028 dB q55 / +0.027 dB q75 clean-reference, blockiness ratio −0.20/−0.13, safe but modest), 5×5-clamped luminance-only sharpening (overshoot 0.00% vs naive 8.7–15.0%, keeps 64–69% of added HF), skin smoothing default 0.35 (strict per-pixel ΔE00 ≤3 + HF retention ≥0.80 pass on 2 portraits; coarse mask leaks → needs portrait/skin analysis), lens finishing off by default (vignette/grain/contrast within ≤0.1% extra highlight clipping; grain must be off on skin); JVM reference + golden vectors 14/14 + 8/8 self-tests (staging, PC only); bench-harness v0.3.0 bundles the same reference + golden file for on-device ART parity/timing (built/verified 2026-12-20, not yet run on a phone); deterministic grain RNG/seed policy reference done 2026-12-21 (counter-based SplitMix64 + 4-uniform CLT, seed V1 `4E494B4F4E5F4752`, golden 4/4 + self-tests 10/10 incl. tiling bit-exact and mask=1 zero grain; bundled in bench-harness v0.4.0 for ART parity/timing, desktop shim re-checked, not yet on a phone). **20.7 MP strip-streaming + parallel classical prototype 2026-12-21:** `ClassicalStream`/`StreamCheck` parity 120/120 bit-exact vs the full-frame reference chain; synthetic 5568×3712 PC JVM under `-Xmx384m`: 4 threads 6,623 ms detail / 9,791 ms all six ops vs 1 thread 15,449 / 27,296 ms (PC only, no ART/JPEG encode/Bitmap I/O; phone ≤15 s export unproven). **Harness v0.5.0 (2026-12-21):** the same strip-streaming chain is now a harness section (`streamParity` 120/120 bit-exact + `streamTimings` synthetic 20.67 MP at 1/4/8 threads); desktop shim re-check 1t 17,828 ms / 4t 7,019 / 8t 7,829 under `-Xmx512m`; release APK 117,691,097 B, zero permissions; not yet on a phone. **Preview grain policy reference (2026-12-22):** adaptive downscaled-preview sigma proxy `sigma_preview = sigma_export / s^p`, `p = clamp(0.60*(sigma_export-0.30), 0, 0.75)` (identity at s≤1 or σ≤0.30; area/Lanczos-like downscale, same seed, preview-resolution skin mask). 224-case PC numpy sweep on 5 public non-Nikon stills across export σ 0.2–1.5 (BOX+LANCZOS): fixed p=0.55 had 22 zero-ratio cases, mean 0.802, 139/224 within ±20%; adaptive law mean 1.023, mean abs log 0.076, 200/224 within ±20%, 223/224 within ±30%, range 0.716–1.352; default σ=1.2 nearly unchanged from the 48-case study; bilinear targets off-law (1.258× at σ=1.2); reference `ClassicalGrain.previewExponent/previewSigma` + GrainCheck 4/4 golden + 11/11 self-tests; PC only, σ outside 0.2–1.5/Kotlin/ART/phone open - see `docs/ROADMAP.md` |
+| User-approved additions (2026-12-17) | Approved; staging evaluation ongoing (nothing in `app/`) | Portrait blur: MediaPipe + MODNet ONNX staged/SHA-verified; multi-portrait PC test 2026-12-18: MediaPipe fast but all-zero mask on helmet close-up; MODNet failed one portrait (3.5% coverage) + body holes; mask-sanity guardrail prototype 2026-12-18 (reject empty/<5%, >85%, fragmented largest <80% or bbox fill <35%; warn holes/>70%): 7/7 self-tests, 15/15 expected decisions on 15 masks (10 accepted, 3 warnings, 5 catastrophic rejected) — structural safety only, not quality; preview/toggle/default OFF still required. AI 2x: Real-ESRGAN PC eval + streaming tile/strip prototype + real-photo seam test + aligned partial edge-tile variant 2026-12-18 (tile 256 provisional, 32 px overlap, cosine feather blend, fixed carries; 17/17 planner self-tests; synthetic 1024x768→2048x1536 PSNR 63.305 dB vs full-image ref, mean diff 0.027 u8; 5 real stills vs full-image ref 37.29–63.67 dB with replicate-pad edge tiles, interior bit-identical; aligned partial edge tiles (no padding, dynamic H/W) improve to 57.24–67.91 dB / max 2–9 u8 / 0 edge pixels >10 u8 on all 5, seams 0.15–0.80 u8, and run faster on small images; logical 12 MP→48 MP buffers 256.9 MiB; PC 12 MP tile-256 measured runs 349.0 s (5.8 min) / 629.4 s (10.5 min) vs earlier 323.6 s extrapolation and 60 s budget; PC only, no ground truth, on-device + real Nikon photos pending). People/Object Remover: MI-GAN 28.08 MB (MIT) fits APK math on paper (~118.3 MB); real-photo tests show only small/simple objects work and full-res ROI + paste-back prototype with draft guardrails (area ≤8% of 512² ROI, bbox side ≤224 px) matched 10/10 earlier verdicts (6 accepted, 4 rejected; 1.42–1.61 s/crop PC; outside-ROI untouched, feather halo max 2 u8) → still only a "small object cleanup" candidate. **User scope decision 2026-12-20: option (a) — scoped strictly as guardrailed "Small Object Cleanup" (MI-GAN, separate post-Phase 5 Generative Lab, NOT a people remover; no LaMa-class package now).** Classical Tier 1–2 extras PC prototype done 2026-12-20 (staging only, no app code): boundary JPEG deblock (+0.028 dB q55 / +0.027 dB q75 clean-reference, blockiness ratio −0.20/−0.13, safe but modest), 5×5-clamped luminance-only sharpening (overshoot 0.00% vs naive 8.7–15.0%, keeps 64–69% of added HF), skin smoothing default 0.35 (strict per-pixel ΔE00 ≤3 + HF retention ≥0.80 pass on 2 portraits; coarse mask leaks → needs portrait/skin analysis), lens finishing off by default (vignette/grain/contrast within ≤0.1% extra highlight clipping; grain must be off on skin); JVM reference + golden vectors 14/14 + 8/8 self-tests (staging, PC only); bench-harness v0.3.0 bundles the same reference + golden file for on-device ART parity/timing (built/verified 2026-12-20, not yet run on a phone); deterministic grain RNG/seed policy reference done 2026-12-21 (counter-based SplitMix64 + 4-uniform CLT, seed V1 `4E494B4F4E5F4752`, golden 4/4 + self-tests 10/10 incl. tiling bit-exact and mask=1 zero grain; bundled in bench-harness v0.4.0 for ART parity/timing, desktop shim re-checked, not yet on a phone). **20.7 MP strip-streaming + parallel classical prototype 2026-12-21:** `ClassicalStream`/`StreamCheck` parity 120/120 bit-exact vs the full-frame reference chain; synthetic 5568×3712 PC JVM under `-Xmx384m`: 4 threads 6,623 ms detail / 9,791 ms all six ops vs 1 thread 15,449 / 27,296 ms (PC only, no ART/JPEG encode/Bitmap I/O; phone ≤15 s export unproven). **Harness v0.5.0 (2026-12-21):** the same strip-streaming chain is now a harness section (`streamParity` 120/120 bit-exact + `streamTimings` synthetic 20.67 MP at 1/4/8 threads); desktop shim re-check 1t 17,828 ms / 4t 7,019 / 8t 7,829 under `-Xmx512m`; release APK 117,691,097 B, zero permissions; not yet on a phone. **Preview grain policy reference (2026-12-22):** adaptive downscaled-preview sigma proxy `sigma_preview = sigma_export / s^p`, `p = clamp(0.60*(sigma_export-0.30), 0, 0.75)` (identity at s≤1 or σ≤0.30; area/Lanczos-like downscale, same seed, preview-resolution skin mask). 224-case PC numpy sweep on 5 public non-Nikon stills across export σ 0.2–1.5 (BOX+LANCZOS): fixed p=0.55 had 22 zero-ratio cases, mean 0.802, 139/224 within ±20%; adaptive law mean 1.023, mean abs log 0.076, 200/224 within ±20%, 223/224 within ±30%, range 0.716–1.352; default σ=1.2 nearly unchanged from the 48-case study; bilinear targets off-law (1.258× at σ=1.2); reference `ClassicalGrain.previewExponent/previewSigma` + GrainCheck 4/4 golden + 11/11 self-tests; PC only, σ outside 0.2–1.5/Kotlin/ART/phone open. **Preview grain resampler sweep (2026-12-22):** 224-case BILINEAR+BICUBIC follow-up (same 5 stills × 16 previews × export σ 0.2–1.5): BICUBIC is close to the adaptive law (mean 1.073, abs log 0.100, 96/112 within ±20%, 109/112 within ±30%, range 0.76–1.32); BILINEAR remains off-law (mean 1.199, abs log 0.180, 57/112 within ±20%, 85/112 within ±30%, range 0.82–1.50; triangle-kernel variance ≈1.22×) and stronger slopes 0.80–1.00 collapse at Obama 480×600 (0.26–0.35× vs 0.82×); law unchanged, combined 4-filter 448 cases adaptive mean 1.080, abs log 0.108, 353/448 ±20%, 417/448 ±30%; PC numpy only, preview resampler pinning/Kotlin/ART/phone open - see `docs/ROADMAP.md` |
 
-**Blocked right now:** Re-checked on 2026-12-22 at 12:59: the Galaxy S25 Ultra
+**Blocked right now:** Re-checked on 2026-12-22 at 23:11: the Galaxy S25 Ultra
 is still disconnected (no present Samsung/ADB USB device; `adb devices -l`
 and `adb mdns services` empty; the PnP list only has stale `Present=False`
 entries for `RZGL61WHYNB` — MTP/Modem/RNDIS/MIDI — with no ADB interface).
 Phone-side **USB debugging is not active yet** (Developer options toggle /
 RSA allow / wireless pairing still pending), so no phone evidence can be
 collected yet. Staging-only work continues meanwhile: bench-harness **v0.5.0**
-is built/verified (not on phone), and the **downscaled-preview grain display
-policy reference (2026-12-22)** now uses the sigma-dependent exponent
+is built/verified (not on phone); the **downscaled-preview grain display
+policy reference (2026-12-22)** uses the sigma-dependent exponent
 `p(σ)=clamp(0.60*(σ-0.30),0,0.75)`, `sigma_preview=σ/s^p` (identity at s≤1 or
-σ≤0.30), calibrated on 224 BOX/LANCZOS cases across export σ 0.2–1.5:
-fixed p=0.55 has 22 zero-ratio cases (mean 0.802, 139/224 within ±20%);
-adaptive law mean 1.023, mean abs log 0.076, 200/224 within ±20%, 223/224
-within ±30%, zero-ratio 0/224. `ClassicalGrain.previewExponent/previewSigma`
-+ `GrainCheck` 4/4 golden + 11/11 self-tests; PC only, bilinear and σ outside
-0.2–1.5/Kotlin/ART/phone open; not bundled in the already-built harness v0.5.0
-snapshot. No `app/` change.
+σ≤0.30), calibrated on 224 BOX/LANCZOS cases across export σ 0.2–1.5
+(adaptive mean 1.023, abs log 0.076, 200/224 within ±20%, 223/224 within
+±30%, zero-ratio 0/224); `ClassicalGrain.previewExponent/previewSigma` +
+`GrainCheck` 4/4 golden + 11/11 self-tests. **Resampler follow-up (2026-12-22,
+§8f):** 224 BILINEAR+BICUBIC cases on the same grid — BICUBIC is close to the
+law (mean 1.073, abs log 0.100, 96/112 within ±20%, 109/112 within ±30%);
+BILINEAR remains off-law (mean 1.199, abs log 0.180, 57/112 within ±20%,
+85/112 within ±30%, range 0.82–1.50), stronger slopes 0.80–1.00 collapse at
+Obama 480×600 (0.26–0.35× vs 0.82×), so the reference law is unchanged and the
+preview resampler should be pinned area/Lanczos-like; combined 4-filter 448
+cases adaptive mean 1.080, abs log 0.108, 353/448 within ±20%, 417/448 within
+±30%. PC only, bilinear preview resampler/σ outside 0.2–1.5/Kotlin/ART/phone
+open; not bundled in the already-built harness v0.5.0 snapshot. No `app/`
+change.
 Latest confirmed green CI: run `51122119756` (commit `15c7b3e`, adaptive
 preview grain exponent sweep docs - staging only).
 Earlier green: run `50991284396` (commit `d852a8d`, CI record for the preview
@@ -570,7 +577,8 @@ OOM, cancellable. Before implementation:
   preview (≤2048 px long edge). Files: `tools\eval_grain_preview.py` (48-case
   grid study at σ=1.2), `tools\eval_grain_preview_policy.py` (fixed-exponent
   comparison at σ=1.2), `tools\eval_grain_preview_sigma_sweep.py` (224-case
-  export-σ sweep), `tools\classical_check\ClassicalGrain.java`
+  BOX+LANCZOS export-σ sweep), `tools\eval_grain_preview_resampler_sweep.py`
+  (224-case BILINEAR+BICUBIC follow-up), `tools\classical_check\ClassicalGrain.java`
   (`previewExponent`, `previewSigma`) and `GrainCheck.java` (updated
   `preview_sigma_policy` self-test). The earlier fixed p=0.55 law is superseded
   for general export σ by the adaptive law below; at default σ=1.2 it is
@@ -636,12 +644,43 @@ OOM, cancellable. Before implementation:
     preview grid; no Kotlin/Android preview pipeline, Bitmap resample/decode/
     display gamma, ART/phone run or real-photo visual verdict. Adaptive
     formula fitted and reported on the same 224-case grid (not independent
-    validation); export σ outside 0.2–1.5 unvalidated; bilinear targets
-    off-law. Harness v0.5.0 snapshot was not rebuilt and does not include
-    `previewSigma` (its grain self-tests stay 10/10). Docs:
-    `docs\DETAIL-FINISHING-PROTOTYPE.md` §8b/§8d/§8e/§9,
+    validation); export σ outside 0.2–1.5 unvalidated; BILINEAR off-law
+    (mean 1.199; BICUBIC close to law, mean 1.073, see Study C). Harness
+    v0.5.0 snapshot was not rebuilt and does not include `previewSigma`
+    (its grain self-tests stay 10/10). Docs:
+    `docs\DETAIL-FINISHING-PROTOTYPE.md` §8b/§8d/§8e/§8f/§9,
     `docs\SCOPE-ADDITIONS-RESEARCH.md` §1/§3b, `models\README.md`,
     `tools\classical_check\README.md`.
+  - **Study C — 224 BILINEAR+BICUBIC cases (resampler follow-up, §8f):**
+    `tools\eval_grain_preview_resampler_sweep.py` (76.3 s) runs the two
+    remaining PIL filters on the same 5 stills × 16 previews 180–2048 ×
+    export σ 0.2–1.5; the channel-wise candidate RMS helper self-checks
+    exactly against `q_u8` (diff 0.000e+00). BICUBIC is close to adaptive law
+    A: mean 1.073, median 1.067, abs log 0.100, 96/112 within ±20%, 109/112
+    within ±30%, range 0.756–1.318, zero-ratio 0/112 (naive mean 1.317 /
+    abs log 0.266 / 53/112 ±20%; scaled mean 0.632 / abs log 0.487 /
+    51/112 ±20%, 18 zero-ratio). BILINEAR remains off-law: mean 1.199,
+    median 1.196, abs log 0.180, 57/112 within ±20%, 85/112 within ±30%,
+    range 0.820–1.497, zero-ratio 0/112; per-σ means 1.13/1.12/1.16/1.21/
+    1.25/1.27/1.26, worst on Flowers (image mean 1.368, 1.25–1.50). Stronger
+    slopes 0.80/0.90/1.00 reduce BILINEAR mean to 1.127/1.099/1.075 and
+    ±20% to 74/79/79 of 112, but collapse at Obama 480×600 s=5.59 σ=1.5
+    (0.346/0.284/0.260 vs 0.820 for A) and cannot correct Flowers at
+    s≈1–1.6; the law is left unchanged. Combined 4-filter (448 cases, shared
+    policies): naive mean 1.323, abs log 0.270, 200/448 within ±20%; scaled
+    mean 0.632, abs log 0.493, 72 zero-ratio, 195/448 within ±20%; adaptive
+    A mean 1.080, median 1.055, abs log 0.108, 353/448 (78.8%) within ±20%,
+    417/448 (93.1%) within ±30%, zero-ratio 0/448, range 0.716–1.497.
+  - **Resampler sweep evidence:** `logs\grain-preview-resampler-sweep.json`
+    (317,745 B, SHA-256
+    `6047ad170059c2119f4f5a74feb14ad9eef9aa0884b04851ebb0bfd03af72836`),
+    `.log` (2,865 B, SHA-256
+    `e9025e1a3b240312fbf4df1827d36590d200662e8f8ac89c8cc4d6ae104c5283`).
+    No reference code change (`ClassicalGrain`/`GrainCheck` unchanged: golden
+    4/4, self-tests 11/11); harness v0.5.0 snapshot unchanged. Caveat: the
+    current Phase 1 app uses platform `ImageDecoder.setTargetSize`, not a PIL
+    filter, so the Android preview resampler must be pinned to an
+    area/Lanczos-like path and calibrated on the S25 Ultra; PC numpy only.
 
 - Reference-only lead (not downloaded): `litert-community/NAFNet-SIDD-width32-LiteRT`
   (MIT, LiteRT GPU/NPU). It is outside the pinned ONNX Runtime + XNNPACK

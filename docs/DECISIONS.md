@@ -2053,3 +2053,101 @@ that APK), or when implementing the Kotlin/Android preview/grain engine after
 the phase gate (pin the Android preview resampler, test bilinear/low-sigma
 presets, real Nikon photos), or if lens-finishing presets expose arbitrary
 sigma values.
+
+---
+
+## 2026-12-22 - Adaptive preview grain exponent across export sigma (sweep + reference update, staging only)
+
+**Context:** The earlier 2026-12-22 preview grain entry adopted a fixed exponent
+`p=0.55` calibrated only at export σ=1.2, with low export-sigma values left
+open. Since the phone is still absent (re-checked 2026-12-22 12:59; `adb
+devices -l` / `adb mdns services` empty), the 48-case grid was extended across
+export σ to 0.2–1.5 on the same 5 public non-Nikon stills, BOX+LANCZOS
+calibration filters, 16 preview long edges 180–2048 → **224 cases**.
+
+**Finding:** fixed p>0 collapses low-σ preview grain. At σ=0.2, 20/32
+candidates change zero preview pixels while the downscaled export target still
+has RMS 0.031–0.074 (ratio 0.0); fixed p=0.55 overall mean 0.802, 22 zero-ratio
+cases, 139/224 within ±20%. At σ=0.4 two candidates remain zero (Obama
+480×600). The integer preview grid only changes when |grain delta| ≥ 0.5,
+whereas the downscaled export can flip rounded values from sub-0.5 averaged
+deltas; extra downscale collapses preview grain toward zero, so the best
+preview σ at σ≤0.30 is identity. Exploratory best-sigma sweeps on Obama
+1640×2048 / 480×600 and Audrey 320×219 (box filter) imply the optimal exponent
+rises from ≈0 at σ≤0.3 to ≈0.5–0.65 at σ=1.2 and ≈0.6–0.75 at σ=1.5.
+
+**Decision:** Replace the fixed exponent for general export σ with the adaptive
+reference law:
+`p(σ) = clamp(0.60 × (σ − 0.30), 0, 0.75)`,
+`sigma_preview = σ / s^p(σ)` for `s = sourceLongEdge / previewLongEdge > 1`,
+identity at `s ≤ 1` or `σ = 0`; for `σ ≤ 0.30`, `p = 0` so preview sigma equals
+export sigma even when downscaled. `p(1.2)=0.54` (effectively the previous
+0.55), `p(1.5)=0.72`, cap 0.75 (reached at σ=1.55). Reference API:
+`ClassicalGrain.PREVIEW_EXPONENT_SLOPE = 0.60`,
+`PREVIEW_EXPONENT_SIGMA0 = 0.30`, `PREVIEW_EXPONENT_MAX = 0.75`,
+`previewExponent(double)` and `previewSigma(...)`; same seed and
+preview-resolution skin mask remain mandatory. `PREVIEW_SIGMA_EXPONENT` from
+the earlier entry is removed. BILINEAR remains off-law (excluded from the
+sweep; mean 1.258× at σ=1.2 in the earlier study); the preview resampler
+should be area/Lanczos-like.
+
+**Numbers (224 cases, non-skin RMS ratio candidate/downscaled export target):**
+- Chosen adaptive law: mean 1.023, median 1.015, mean abs log 0.076,
+  200/224 (89.3%) within ±20%, 223/224 (99.6%) within ±30%, range 0.716–1.352,
+  zero-ratio 0/224. Per-σ means at 0.2/0.4/0.6/0.8/1.0/1.2/1.5:
+  0.976 / 0.981 / 1.016 / 1.048 / 1.062 / 1.056 / 1.020.
+- Cases outside ±25% (5/224): Obama 480×600 σ=1.5 (box 0.716 / Lanczos
+  0.727) and Flowers 200×150 box at σ=0.8/0.4/0.2 (1.257 / 1.273 / 1.352;
+  target RMS only 0.038 at σ=0.2); only the last is outside ±30%.
+- Alternatives: slope 0.55/σ0 0.30/cap 0.80 mean 1.039, abs log 0.082,
+  201/224 within ±20%; slope 0.60/σ0 0.25/cap 0.80 mean 1.005, abs log 0.076,
+  205/224 within ±20% but worse high-σ tail (Obama 600 σ=1.5 = 0.659 vs 0.716).
+  Chosen 0.60/0.30/0.75 for flattest per-σ means and best high-σ tail.
+- Baselines: naive mean 1.253, abs log 0.231, 116/224 within ±20%; scaled σ/s
+  mean 0.595, 36 zero-ratio cases, 96/224 within ±20%; fixed p=0.55 mean
+  0.802, 22 zero-ratio cases, 139/224 within ±20%; fixed p=0.60 mean 0.775,
+  22 zero-ratio cases, 136/224 within ±20%.
+- At default σ=1.2 adaptive BOX/LANCZOS 32 cases: mean 1.056, 29/32 within
+  ±20%, 32/32 within ±30%, range 0.870–1.242 (fixed p=0.55: mean 1.050,
+  29/32, range 0.849–1.239). The earlier 48-case σ=1.2 study remains the
+  default-sigma baseline (all 48 mean 1.119, abs log 0.121; BOX/LANCZOS 32/32
+  within ±25%; bilinear off-baseline 1.258×).
+
+**Reference verification:** `javac -Xlint:all` clean; `GrainCheck` → golden
+**4/4**, self-tests **11/11**, `overallPass=true`. Updated
+`preview_sigma_policy` self-test: `previewExponent` = 0/0/0.06/0.54/0.72/0.75
+at σ=0.2/0.3/0.4/1.2/1.5/2.0; `previewSigma` at σ=1.2 3356→2048 = 0.9190848,
+3356→600 = 0.4736299, 1000→500 = 0.8253251; σ=0.2 identity = 0.2; σ=0.4
+1000→500 = 0.3837056; identity/upscale = 1.2; zero = 0.0; invalid inputs
+rejected. Evidence: `logs\grain-preview-sigma-sweep.json` (389,339 B, SHA-256
+`068b81ae415d0d8ea40d8b7cb7e72ee450e916b5a78c7e833f8d549addc2885e`) and
+`.log` (2,238 B, SHA-256
+`2decc99449ba7f034b2cc91de881b64793ad413a192f3ea3bea4b50c3d5a085b`);
+`logs\classical-grain-check.json` (4,246 B, SHA-256
+`b43c0204432c548440bc2bad36180830e4acf16cee7ff4218b53c5bd0854ee8b`) and
+`.log` (2,397 B, SHA-256
+`8a693bd9bc3b02021a338e91c20249bfbc027ec67b4f0231cac65962b7713e8b`);
+earlier 48-case evidence files unchanged.
+
+**Not claimed:** PC numpy amplitude statistics only; 5 public non-Nikon stills;
+synthetic preview grid; single seed; no Kotlin/Android preview pipeline,
+Bitmap decode/resample/display gamma, ART/phone timing, or real Nikon
+visual-quality verdict. The formula parameters were selected on and reported
+against the same 224-case grid (no independent validation set); export σ
+outside 0.2–1.5 is not validated (cap 0.75 is a guardrail); bilinear preview
+downscaling remains off-law. No `app/` change; Phase 2 gate unchanged. The
+already-built harness v0.5.0 APK bundles the earlier `ClassicalGrain` snapshot
+(no `previewSigma`, grain self-tests 10/10) and was not rebuilt.
+
+**Recorded:** `NikonAIStudio-staging\tools\eval_grain_preview_sigma_sweep.py`,
+`tools\classical_check\ClassicalGrain.java`, `tools\classical_check\GrainCheck.java`,
+`tools\classical_check\README.md`, `logs\grain-preview-sigma-sweep.json` (+ `.log`),
+`logs\classical-grain-check.json` (+ `.log`); `docs\DETAIL-FINISHING-PROTOTYPE.md`
+§8b/§8d/§8e/§9, `docs\SCOPE-ADDITIONS-RESEARCH.md` §1/§3b, `models\README.md`;
+project `docs\STATUS.md`, `docs\ROADMAP.md`.
+
+**Revisit if:** the phone connects and harness v0.5.0 is run (the adaptive law is
+not in that APK), or when implementing the Kotlin/Android preview resampler/grain
+engine after the gate (pin the Android resampler, validate bilinear and export
+σ outside 0.2–1.5, test real Nikon photos), or if lens-finishing presets change
+the grain slider range.

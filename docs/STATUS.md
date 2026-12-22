@@ -51,10 +51,12 @@ cases adaptive mean 1.080, abs log 0.108, 353/448 within ±20%, 417/448 within
 ±30%. PC only, bilinear preview resampler/σ outside 0.2–1.5/Kotlin/ART/phone
 open; not bundled in the already-built harness v0.5.0 snapshot. No `app/`
 change.
-Latest confirmed green CI: run `51122119756` (commit `15c7b3e`, adaptive
-preview grain exponent sweep docs - staging only).
-Earlier green: run `50991284396` (commit `d852a8d`, CI record for the preview
-grain policy docs); run `50990949534` (commit `d78098a`, its recorded green
+Latest confirmed green CI: run `51127098403` (commit `b20ce48`, preview grain
+BILINEAR+BICUBIC resampler sweep docs - staging only).
+Earlier green: run `51122641495` (commit `1850ce4`, CI record for the adaptive
+preview grain exponent docs); run `51122119756` (commit `15c7b3e`, adaptive
+preview grain exponent sweep docs); run `50991284396` (commit `d852a8d`, CI
+record for the preview grain policy docs); run `50990949534` (commit `d78098a`, its recorded green
 run); run `50990577561` (commit `82a9fcf`, downscaled-preview grain display
 sigma policy record); run `50986441148` (commit `5998b8f`,
 bench-harness v0.5.0 stream parity/timing record); run `50745280466`

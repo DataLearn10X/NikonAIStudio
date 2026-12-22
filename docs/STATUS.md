@@ -39,11 +39,12 @@ prototype (`classical.streamParity` 120/120 bit-exact + `classical.streamTimings
 measured synthetic 20.67 MP at 1/4/8 threads; desktop shim 1t 17,828 ms /
 4t 7,019 / 8t 7,829 under `-Xmx512m`; release APK 117,691,097 B, zero
 permissions — PC/shim only, not yet on a phone).
-Latest confirmed green CI: run `50745280466` (commit `fc95686`, 20.7 MP
-classical strip-streaming + parallel prototype record - staging only).
-Earlier green: run `50741736305` (commit `fdaee07`, bench-harness v0.4.0
-deterministic grain parity/timing record); run `50742026196` (commit
-`3159fec`, CI record for v0.4.0); run `50740258916` (commit `257ee96`, CI
+Latest confirmed green CI: run `50986441148` (commit `5998b8f`,
+bench-harness v0.5.0 stream parity/timing record - staging only).
+Earlier green: run `50745280466` (commit `fc95686`, 20.7 MP classical
+strip-streaming + parallel prototype record); run `50741736305` (commit
+`fdaee07`, bench-harness v0.4.0 deterministic grain parity/timing record);
+run `50742026196` (commit `3159fec`, CI record for v0.4.0); run `50740258916` (commit `257ee96`, CI
 record for the grain reference); its recorded run `50739972024` (commit `4f7e9c5`, deterministic
 grain RNG + skin-masked grain reference); run `50737400340` (commit `e8a69c7`,
 desktop shim pre-check of bench-harness v0.3.0 classical glue); run

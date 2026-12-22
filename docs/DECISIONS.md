@@ -1887,3 +1887,83 @@ ART measurement on the S25 Ultra and possibly AGSL/GPU remain required. No
 when implementing the Kotlin detail/finishing engine once the phase gate opens
 (use the `ClassicalStream` parity cases + strip timings as the baseline), or
 if 20 MP export budgets require GPU/AGSL or fused passes.
+
+
+---
+
+## 2026-12-21 - Bench-harness v0.5.0: 20.7 MP strip-streaming parity + measured synthetic timing (staging only)
+
+**Context:** The 20.7 MP strip-streaming prototype (`ClassicalStream` /
+`StreamCheck`) proved 120/120 bit-exact parity and fit a synthetic 20.67 MP run
+into a 384 MB PC JVM heap, but it lived only in `tools\classical_check`. The
+phone was still absent on 2026-12-21/22 (no ADB interface, `adb devices -l`
+empty), so the next useful step was to put the same chain into the staging
+bench-harness and pre-check the exact Android glue on the desktop before the
+first phone session.
+
+**Decision:** Bundle `ClassicalStream.java` in `bench-harness 0.5.0-bench`
+(versionCode 5) as two isolated section-8 sub-blocks:
+- `streamParity`: 10 op/chain sets × strip rows {1, 7, 16, 32, 64, 4096} ×
+  threads {1, 4} on a synthetic 256×176 image (120 cases) against the
+  full-frame reference chain; strict sets must be bit-exact, sets containing
+  skin or masked grain allow ≤1 u8 on ≤max(2, n/1000) px.
+- `streamTimings`: one measured run per thread count ({1, 4, 8} on an 8-core
+  device) of chain `all` on synthetic 5568×3712 (20.668 MP), stripRows 16,
+  after a 512×512 JIT warm-up; two caller-provided ARGB buffers (78.84 MiB
+  each); records `ms`, `msPerMP`, `within15sBudget`, `ratioTo15sBudget`,
+  `maxHeapMB`, `vmRssKB`.
+Each sub-block has its own try/catch (`CLASSICAL-ERROR stream...`, keys
+`streamParityError` / `streamTimingsError`); the runner timeout stays 25 min.
+`MainActivity` harness string is `0.5.0`; `app\build.gradle.kts` versionCode 5 /
+`0.5.0-bench`; runner comment updated. No `app/` change.
+
+**Desktop shim pre-check (JVM 17, `-Xmx512m`, staging only):** the exact
+harness `ClassicalCore` + `ClassicalGrain` + `ClassicalStream` +
+`ClassicalBench` compiled against the tiny stubs and run with the real assets:
+- golden **14/14** (max 0.000124 u8), selfTests **8/8**;
+- grainGolden **4/4**, grainSelfTests **10/10**;
+- streamParity **120/120 PASS, 120/120 bit-exact** (maxDiff 0, 0 differing
+  pixels, reference deterministic; 1,715.9 ms);
+- 20.67 MP `all` chain: 1 thread **17,828.2 ms** (1.19× the 15 s budget,
+  miss), 4 threads **7,018.9 ms** (0.47×, fit), 8 threads **7,828.9 ms**
+  (0.52×, fit); maxHeapMB 512; no `*Error` keys.
+- Evidence: `logs\classical-bench-shim-v050.json` (21,398 B) and `.log`
+  (6,781 B).
+
+**Build/APK evidence (staging):** build `logs\bench-harness-build-6.log` →
+BUILD SUCCESSFUL in 51s (80 tasks). Debug APK 120,771,584 B, SHA-256
+`73b08179624da99b94d007a0915dbfda9de7f7573fb3d68069306a2e0cf5c13d`; R8 release
+APK **117,691,097 B (112.24 MiB)**, SHA-256
+`58024bed42e2913155bed9e8aa9a003e55a4e9ec13191767da78d60225951f64`,
+v2-signed with the staging debug key, `arm64-v8a` only, both verify
+(`logs\bench-harness-verify-5.log`). `aapt2 dump permissions` → **zero
+permissions**; manifest `INTERNET` / `NETWORK_STATE` / `onnxruntime` /
+`TelemetryInitializer` hits = 0; badging versionCode 5 / `0.5.0-bench`,
+minSdk 34, targetSdk 37; all 5 assets match staged files; release DEX
+127,344 B contains `streamParity`, `streamTimings`, `stripRows`,
+`bitExactCount`, `0.5.0` (class names obfuscated by R8). Size math:
+**39,595,303 B (~37.76 MiB)** left under the 150 MB cap.
+
+**Not claimed:** PC JVM shim only, synthetic content, no ART/Android, no R8
+runtime execution, no JPEG encode/Bitmap decode/I/O/UI, no real-photo content,
+no thermal/cancellation test; it does not prove the phone 20 MP ≤ 15 s budget
+or the ~400 MB process peak (shim heap is not process RSS). The phone session
+must still measure `streamParity` / `streamTimings` on the S25 Ultra together
+with the existing classical/grain sub-blocks, and the production engine still
+needs a leaner/fused Kotlin port and device measurement. No `app/` change;
+Phase 2 gate unchanged.
+
+**Recorded:** `NikonAIStudio-staging\bench-harness\app\src\main\java\com\shubh\benchharness\ClassicalStream.java`,
+`ClassicalBench.java`, `MainActivity.java`, `app\build.gradle.kts`,
+`tools\run_bench_harness.ps1`, `tools\classical_bench_shim\src` + `README.md`,
+`logs\bench-harness-build-6.log`, `logs\bench-harness-verify-5.log`,
+`logs\classical-bench-shim-v050.json` (+ `.log`); staging docs
+`bench-harness\README.md` (v0.5.0 section),
+`docs\DETAIL-FINISHING-PROTOTYPE.md` §8c/§9,
+`docs\SCOPE-ADDITIONS-RESEARCH.md` §3b, `models\README.md`; project
+`docs\STATUS.md`, `docs\ROADMAP.md`.
+
+**Revisit if:** the phone connects (run harness v0.5.0 after Phase 1 proof),
+or when implementing the Kotlin detail/finishing engine once the phase gate
+opens (use the `streamParity` cases + `streamTimings` numbers as the baseline),
+or if 20 MP export budgets require GPU/AGSL or fused passes.
